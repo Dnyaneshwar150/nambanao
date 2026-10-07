@@ -1,0 +1,13 @@
+# Secrets — never read into context
+.env
+.env.local
+.env.*.local
+.env.production
+.env.development
+
+# Build output / dependency trees
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo

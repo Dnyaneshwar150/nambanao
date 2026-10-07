@@ -1,16 +1,60 @@
-# Web (apps/web)
+# CLAUDE.md — apps/web
 
-Next.js 16 App Router + React + Tailwind CSS v4.
+Guidance for Claude Code when working in this package. See the root
+[CLAUDE.md](../../../.claude/CLAUDE.md) for monorepo-wide conventions.
+
+## Stack
+
+Next.js 16 (App Router) + React 19 + Tailwind CSS v4 via `@tailwindcss/postcss`. Extends
+`@repo/typescript-config/nextjs.json`. `@/*` resolves to the app root (`./*`) — there is no `src/`
+directory, so pages live in `app/` at the top level.
 
 ## Commands
-- `pnpm --filter web dev` – http://localhost:3000
-- `pnpm --filter web build`
-- `pnpm --filter web typecheck`
+
+```bash
+pnpm --filter web dev        # http://localhost:3000
+pnpm --filter web build
+pnpm --filter web typecheck
+```
+
+## Notes
+
+- Reaches the API through `NEXT_PUBLIC_SERVER_URL` (default `http://localhost:8080`). Read env vars
+  through `env` from `@repo/env/web`, not `process.env`, so a missing or malformed value fails
+  at startup. Add any new client var to `packages/env/src/web.ts` and `.env.example`.
+- Consumes shared types/code from `@repo/shared`, listed in `transpilePackages` in
+  [next.config.ts](../next.config.ts). `@repo/shared` points at TypeScript source, so edits are
+  picked up without a build step. Any new workspace package imported here must be added to
+  `transpilePackages` too.
+- `.env.local` holds local values and is never read or committed; use `.env.example` as the
+  reference.
 
 ## Conventions
-- Pages and layouts live in `app/`; Server Components by default, add `"use client"` only when needed.
-- Styling with Tailwind utility classes; global import is in `app/globals.css` (`@import "tailwindcss"`).
-- Import shared types from `@repo/shared` (already in `transpilePackages`).
-- Call the API via `NEXT_PUBLIC_API_URL`.
-- Path alias `@/*` maps to the app root.
+
+- Server Components by default; add `"use client"` only to the smallest component that needs
+  state, effects or browser APIs.
+- Styling is Tailwind utility classes. The only global CSS is `@import "tailwindcss"` in
+  [app/globals.css](../app/globals.css); put design tokens in an `@theme` block there rather than
+  hard-coding raw values in components.
+- Types shared with the API (response shapes, request payloads, validation rules) come from
+  `@repo/shared`. Don't redeclare them in this app.
 - Ask the user before installing any package.
+
+## Naming conventions
+
+- `page.tsx`, `layout.tsx` and the other special files in `app/` use Next.js's fixed names. Route
+  segments and `(group)` folders are `kebab-case`.
+- Component files are `kebab-case` and named for what they do (`business-card.tsx`,
+  `city-picker.tsx`). Each file exports a single `PascalCase` component matching its purpose
+  (`business-card.tsx` exports `BusinessCard`).
+- Utility modules in `lib/` are `kebab-case` and named for what they wrap, not what they export
+  (`api-client.ts`).
+
+## Data fetching
+
+- The Express API is the source of truth for listings and city rankings. The web app must not
+  recompute rank order; it renders the order the API returns, with the top-ranked business first.
+- Fetch listing and ranking data in Server Components where possible, so the page arrives
+  rendered and is crawlable. City pages are public-facing and depend on SEO.
+- Keep the city as part of the route (for example `app/[city]/...`) so each city's results have
+  their own URL.

@@ -1,0 +1,30 @@
+import express, { type Express, type NextFunction, type Request, type Response } from "express";
+import cors from "cors";
+import type { HealthResponse } from "@repo/shared";
+import { profileRouter } from "./routes/profile.routes.js";
+import { NotFoundError } from "./errors/not-found.error.js";
+import { ERROR_CODES } from "./errors/error.codes.js";
+import { errorHandler } from "./middleware/error.middleware.js";
+
+// Builds the Express app without listening, so it stays importable without opening a port.
+export function createApp(): Express {
+  const app = express();
+
+  app.use(cors());
+  app.use(express.json());
+
+  app.get("/health", (_req: Request, res: Response) => {
+    const body: HealthResponse = { status: "ok", timestamp: new Date().toISOString() };
+    res.json(body);
+  });
+
+  app.use("/profile", profileRouter);
+
+  app.use((req: Request, _res: Response, next: NextFunction) => {
+    next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`, ERROR_CODES.NOT_FOUND));
+  });
+
+  app.use(errorHandler);
+
+  return app;
+}
