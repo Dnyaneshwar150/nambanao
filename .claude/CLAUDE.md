@@ -98,3 +98,17 @@ keep comments in sync with the code when you change it.
 **IMPORTANT: never read `.env`/`.env.local` (any app or package).** They hold real secrets
 (DB URLs, auth secrets, OAuth credentials). Read `.env.example` instead for variable names and
 shape.
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in GitHub Issues (via the `gh` CLI). See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `CONTEXT.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
