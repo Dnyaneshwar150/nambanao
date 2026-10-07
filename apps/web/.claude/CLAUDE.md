@@ -28,6 +28,12 @@ pnpm --filter web typecheck
   `transpilePackages` too.
 - `.env.local` holds local values and is never read or committed; use `.env.example` as the
   reference.
+- This is Next.js 16, which has breaking changes from older versions. Before writing Next-specific
+  code, read the relevant guide in `node_modules/next/dist/docs/` (resolve it from this package; it
+  may not be visible from the repo root) and heed deprecation notices.
+- Claude guidance for this package lives only in this `.claude/` folder. `agentRules: false` in
+  [next.config.ts](../next.config.ts) stops `next dev` from generating a second `CLAUDE.md` and
+  an `AGENTS.md` in `apps/web/`. Don't re-add them.
 
 ## Conventions
 

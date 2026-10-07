@@ -1,1 +1,162 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* 2. LIGHT theme */
+:root {
+  /* Surfaces */
+  --background: #fffdfa; /* page — warm off-white */
+  --foreground: #282624; /* body text — warm near-black */
+  --card: #fffdfa;
+  --card-foreground: #282624;
+  --popover: #ffffff;
+  --popover-foreground: #282624;
+
+  /* Brand */
+  --primary: #e57255; /* coral accent: active pills, logo dot, focus ring, progress bar */
+  --primary-foreground: #ffffff; /* ~3.1:1 on primary — use for large/bold text only */
+
+  /* Neutral fills and text */
+  --secondary: #f6f3ef; /* subtle fill, e.g. the category bar track */
+  --secondary-foreground: #282624;
+  --muted: #f6f3ef;
+  --muted-foreground: #67625d; /* secondary text, inactive nav */
+  --accent: #f6f3ef; /* hover/selected fill */
+  --accent-foreground: #282624;
+
+  /* Status */
+  --live: #009f31; /* online / success pulse */
+  --destructive: #e40014; /* errors, destructive actions */
+
+  /* Lines and focus */
+  --border: #e6e0da;
+  --input: #e6e0da;
+  --ring: #e57255; /* focus ring (used at 50% alpha) */
+
+  /* Charts: coral first, then warm grays from light to dark */
+  --chart-1: #e57255;
+  --chart-2: #77726d;
+  --chart-3: #56514c;
+  --chart-4: #443f3a;
+  --chart-5: #282624;
+
+  /* Sidebar (shadcn sidebar component) */
+  --sidebar: #fbfaf7;
+  --sidebar-foreground: #282624;
+  --sidebar-primary: #e57255;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f6f3ef;
+  --sidebar-accent-foreground: #282624;
+  --sidebar-border: #e6e0da;
+  --sidebar-ring: #e57255;
+
+  /* Base radius; the scale in @theme inline is derived from it */
+  --radius: 0.875rem;
+}
+
+/* 3. DARK theme — same token names; primary stays the same coral in both themes */
+.dark {
+  --background: lab(7.20476% 1.68892 2.90778);
+  --foreground: lab(96.5348% 0.282526 1.88144);
+  --card: lab(11.8179% 1.75979 3.38255);
+  --card-foreground: lab(96.5348% 0.282526 1.88144);
+  --popover: lab(11.8179% 1.75979 3.38255);
+  --popover-foreground: lab(96.5348% 0.282526 1.88144);
+
+  --primary: lab(61.6186% 44.1656 37.4982);
+  --primary-foreground: lab(100% 0 0);
+
+  --secondary: lab(16.4586% 1.74576 3.37139);
+  --secondary-foreground: lab(96.5348% 0.282526 1.88144);
+  --muted: lab(16.4586% 1.74576 3.37139);
+  --muted-foreground: lab(67.5256% 1.76948 5.43743);
+  --accent: lab(16.4586% 1.74576 3.37139);
+  --accent-foreground: lab(96.5348% 0.282526 1.88144);
+
+  --live: lab(69.5886% -48.4982 38.6361);
+  --destructive: lab(63.7053% 60.745 31.3109);
+
+  /* Borders are translucent white in dark mode so they adapt to any surface */
+  --border: lab(100% 0 0 / 0.1);
+  --input: lab(100% 0 0 / 0.15);
+  --ring: lab(61.6186% 44.1656 37.4982);
+
+  --chart-1: lab(61.6186% 44.1656 37.4982);
+  --chart-2: lab(48.4955% 1.28159 3.57231);
+  --chart-3: lab(34.9228% 1.29461 3.58133);
+  --chart-4: lab(27.0342% 1.30582 3.58943);
+  --chart-5: lab(15.2037% 0.641599 1.78672);
+
+  --sidebar: lab(11.8179% 1.75979 3.38255);
+  --sidebar-foreground: lab(96.5348% 0.282526 1.88144);
+  --sidebar-primary: lab(61.6186% 44.1656 37.4982);
+  --sidebar-primary-foreground: lab(100% 0 0);
+  --sidebar-accent: lab(16.4586% 1.74576 3.37139);
+  --sidebar-accent-foreground: lab(96.5348% 0.282526 1.88144);
+  --sidebar-border: lab(100% 0 0 / 0.1);
+  --sidebar-ring: lab(61.6186% 44.1656 37.4982);
+}
+
+@theme inline {
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-live: var(--live);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* Radius scale derived from --radius (0.875rem) */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* 5. Global defaults */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans antialiased;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+}
