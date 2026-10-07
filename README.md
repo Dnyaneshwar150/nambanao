@@ -12,7 +12,7 @@ A Turborepo monorepo with a Next.js frontend and an Express API, written in Type
 ```
 apps/
   web/                    Next.js app (http://localhost:3000)
-  api/                    Express API (http://localhost:4000)
+  api/                    Express API (http://localhost:8080)
 packages/
   shared/                 Shared types (@repo/shared)
   typescript-config/      Shared tsconfigs (base, nextjs, node)
@@ -32,7 +32,7 @@ pnpm dev
 ```
 
 - Web: http://localhost:3000
-- API: http://localhost:4000 (health check at `/health`)
+- API: http://localhost:8080 (health check at `/health`)
 
 ## Scripts
 Run from the repo root:
@@ -56,8 +56,8 @@ Defined in `.env.example`:
 
 | Variable | Default | Used by |
 | --- | --- | --- |
-| `API_PORT` | `4000` | api |
-| `NEXT_PUBLIC_API_URL` | `http://localhost:4000` | web |
+| `API_PORT` | `8080` | api |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8080` | web |
 
 Never commit `.env` files.
 
