@@ -1,7 +1,10 @@
+import { CategoryList } from "@/components/category-list";
+
 export default function Home() {
   return (
-    <main className="flex min-h-screen items-center justify-center">
-      <h1 className="text-4xl font-bold tracking-tight">Hello, monorepo 👋</h1>
+    <main className="mx-auto w-full max-w-6xl px-4 py-12 sm:px-6">
+      <h1 className="mb-6 text-4xl font-bold tracking-tight">Browse by category</h1>
+      <CategoryList />
     </main>
   );
 }

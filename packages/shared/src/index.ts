@@ -14,3 +14,13 @@ export type ApiErrorResponse = {
   message: string;
   error: { code: string; details: ErrorDetail[] };
 };
+
+// A business category, as returned by GET /categories.
+export type Category = {
+  categoryId: number;
+  categoryName: string;
+};
+
+export type CategoriesResponse = {
+  categories: Category[];
+};
