@@ -2,6 +2,7 @@ import express, { type Express, type NextFunction, type Request, type Response }
 import cors from "cors";
 import type { HealthResponse } from "@repo/shared";
 import { profileRouter } from "./routes/profile.routes.js";
+import { categoryRouter } from "./routes/category.routes.js";
 import { NotFoundError } from "./errors/not-found.error.js";
 import { ERROR_CODES } from "./errors/error.codes.js";
 import { errorHandler } from "./middleware/error.middleware.js";
@@ -19,6 +20,7 @@ export function createApp(): Express {
   });
 
   app.use("/profile", profileRouter);
+  app.use("/categories", categoryRouter);
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`, ERROR_CODES.NOT_FOUND));
