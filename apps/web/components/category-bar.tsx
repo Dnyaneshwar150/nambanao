@@ -37,6 +37,8 @@ const PILL =
   "inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 const PILL_IDLE = "text-foreground hover:bg-background hover:shadow-xs";
 const PILL_SELECTED = "bg-primary text-primary-foreground";
+// Idle pill icons are coral in light mode and follow the text colour in dark mode.
+const ICON_IDLE = "text-primary dark:text-inherit";
 
 // The header's "Categories" nav: "All", the BAR_CATEGORIES pills, then "Explore" (/categories)
 // at the right end. Pills keep the current City: on /pune, "Restaurants" goes to
@@ -53,6 +55,7 @@ export function CategoryBar() {
       href: listingPath(city, slug),
       "aria-current": current ? ("page" as const) : undefined,
       className: `${PILL} ${current ? PILL_SELECTED : PILL_IDLE}`,
+      iconClassName: current ? "" : ICON_IDLE,
     };
   };
 
