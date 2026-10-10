@@ -104,7 +104,9 @@ hand.
 
 The schema will live at `prisma/schema.prisma`. The client is generated, so it is gitignored and
 needs regenerating after a fresh clone or a schema change. Connection URLs are not kept in
-`schema.prisma`; the running app connects with `DATABASE_URL` through the `pg` driver adapter.
+`schema.prisma`; the running app connects with `DATABASE_URL` (Neon's pooled URL) through the
+`pg` driver adapter. The Prisma CLI (`prisma.config.ts`) uses `DIRECT_URL` (the direct,
+non-pooler URL) when set, because migrations can't run through the pooler.
 
 For ranking, index the columns used to filter and sort listings per city, and have the database
 return rows already sorted and limited rather than sorting in application code.
