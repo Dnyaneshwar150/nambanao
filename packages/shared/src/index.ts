@@ -14,3 +14,6 @@ export type ApiErrorResponse = {
   message: string;
   error: { code: string; details: ErrorDetail[] };
 };
+
+export { CATEGORIES, type CategorySlug } from "./categories";
+export { CITIES, type CitySlug } from "./cities";

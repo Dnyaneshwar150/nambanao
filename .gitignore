@@ -9,3 +9,4 @@ dist
 *.tsbuildinfo
 next-env.d.ts
 apps/api/src/**/*.js
+apps/api/src/generated

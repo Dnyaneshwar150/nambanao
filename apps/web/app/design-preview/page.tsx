@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import PlugConnectedIcon from "@/components/ui/plug-connected-icon";
+import { SiteHeader } from "@/components/site-header";
 
 const SWATCHES = [
   ["background", "bg-background"],
@@ -34,6 +35,13 @@ function Panel({ title, dark }: { title: string; dark?: boolean }) {
       className={`${dark ? "dark " : ""}rounded-3xl border border-border bg-background p-6 text-foreground`}
     >
       <h2 className="mb-6 text-lg font-semibold">{title}</h2>
+
+      <h3 className="mb-2 text-xs font-medium text-muted-foreground">
+        Site header (hover or tab to a City)
+      </h3>
+      <div className="mb-6 overflow-hidden rounded-2xl border border-border">
+        <SiteHeader />
+      </div>
 
       <h3 className="mb-2 text-xs font-medium text-muted-foreground">Buttons</h3>
       <div className="mb-3 flex flex-wrap items-center gap-2">
