@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Geist_Mono, Poppins } from "next/font/google";
-import { SiteHeader } from "@/components/site-header";
+import { ThemeProvider } from "@/components/theme-provider";
 import "./globals.css";
 
 const poppins = Poppins({
@@ -19,12 +19,18 @@ export const metadata: Metadata = {
   description: "Discover and promote local businesses, ranked by city",
 };
 
+// The document shell only. The site header lives in app/(site)/layout.tsx, so pages outside
+// that group (the 404 page) prerender at build without the API.
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${poppins.variable} ${geistMono.variable} h-full`}>
+    // next-themes sets the theme class on <html> before hydration, so React must not warn about it
+    <html
+      lang="en"
+      className={`${poppins.variable} ${geistMono.variable} h-full`}
+      suppressHydrationWarning
+    >
       <body className="flex min-h-full flex-col">
-        <SiteHeader />
-        {children}
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

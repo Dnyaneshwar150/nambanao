@@ -9,6 +9,7 @@ import type { AnimatedIconHandle } from "@/components/ui/types";
 type HoverIconLinkProps = Omit<ComponentProps<typeof Link>, "children"> & {
   Icon: AnimatedIcon;
   iconSize?: number;
+  iconClassName?: string;
   children: ReactNode;
 };
 
@@ -16,7 +17,14 @@ type HoverIconLinkProps = Omit<ComponentProps<typeof Link>, "children"> & {
 // on the link plays the icon's animation (not only when the pointer is over the icon itself);
 // nothing animates under reduced motion. Must be used from a client component, since `Icon`
 // is a component and can't be passed from a Server Component.
-export function HoverIconLink({ Icon, iconSize = 18, children, ...linkProps }: HoverIconLinkProps) {
+// `iconClassName` styles the icon alone (e.g. a different colour from the link text).
+export function HoverIconLink({
+  Icon,
+  iconSize = 18,
+  iconClassName = "",
+  children,
+  ...linkProps
+}: HoverIconLinkProps) {
   const iconRef = useRef<AnimatedIconHandle>(null);
   const reduceMotion = useReducedMotion();
   const start = () => {
@@ -27,7 +35,7 @@ export function HoverIconLink({ Icon, iconSize = 18, children, ...linkProps }: H
   return (
     <Link {...linkProps} onMouseEnter={start} onMouseLeave={stop} onFocus={start} onBlur={stop}>
       {/* pointer-events-none: the icon's own hover handlers would stop it mid-link. */}
-      <span aria-hidden="true" className="pointer-events-none inline-flex">
+      <span aria-hidden="true" className={`pointer-events-none inline-flex ${iconClassName}`}>
         <Icon ref={iconRef} size={iconSize} strokeWidth={1.5} />
       </span>
       {children}

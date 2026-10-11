@@ -1,6 +1,9 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import type { HealthResponse } from "@repo/shared";
+import { businessRouter } from "./routes/business.routes.js";
+import { catalogueRouter } from "./routes/catalogue.routes.js";
+import { cityRouter } from "./routes/city.routes.js";
 import { profileRouter } from "./routes/profile.routes.js";
 import { NotFoundError } from "./errors/not-found.error.js";
 import { ERROR_CODES } from "./errors/error.codes.js";
@@ -19,6 +22,9 @@ export function createApp(): Express {
   });
 
   app.use("/profile", profileRouter);
+  app.use("/catalogue", catalogueRouter);
+  app.use("/cities", cityRouter);
+  app.use("/businesses", businessRouter);
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`, ERROR_CODES.NOT_FOUND));

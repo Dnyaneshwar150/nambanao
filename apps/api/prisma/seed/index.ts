@@ -1,6 +1,7 @@
 import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../../src/generated/prisma/client.js";
+import { seedBusinesses } from "./businesses.js";
 import { seedCategories } from "./categories.js";
 import { seedCities } from "./cities.js";
 import { seedStates } from "./states.js";
@@ -17,6 +18,7 @@ async function main() {
   await seedCategories(prisma);
   await seedStates(prisma);
   await seedCities(prisma);
+  await seedBusinesses(prisma);
 }
 
 main()

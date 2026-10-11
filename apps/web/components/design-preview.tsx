@@ -11,7 +11,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import PlugConnectedIcon from "@/components/ui/plug-connected-icon";
-import { SiteHeader } from "@/components/site-header";
+import type { ReactNode } from "react";
 
 const SWATCHES = [
   ["background", "bg-background"],
@@ -29,7 +29,7 @@ const SWATCHES = [
 const CATEGORIES = ["All", "Cafes", "Restaurants", "Salons", "Fitness", "Retail"];
 
 // One full theme panel. Rendered twice so light and dark can be compared side by side.
-function Panel({ title, dark }: { title: string; dark?: boolean }) {
+function Panel({ title, dark, header }: { title: string; dark?: boolean; header: ReactNode }) {
   return (
     <section
       className={`${dark ? "dark " : ""}rounded-3xl border border-border bg-background p-6 text-foreground`}
@@ -40,7 +40,7 @@ function Panel({ title, dark }: { title: string; dark?: boolean }) {
         Site header (hover or tab to a City)
       </h3>
       <div className="mb-6 overflow-hidden rounded-2xl border border-border">
-        <SiteHeader />
+        {header}
       </div>
 
       <h3 className="mb-2 text-xs font-medium text-muted-foreground">Buttons</h3>
@@ -172,7 +172,9 @@ function Panel({ title, dark }: { title: string; dark?: boolean }) {
   );
 }
 
-export default function DesignPreviewPage() {
+// The /design-preview page body. `header` is the server-rendered site header, shown in both
+// panels.
+export function DesignPreview({ header }: { header: ReactNode }) {
   return (
     <main className="mx-auto w-full max-w-6xl px-4 py-10">
       <h1 className="mb-1 text-2xl font-semibold tracking-tight">
@@ -180,11 +182,11 @@ export default function DesignPreviewPage() {
       </h1>
       <p className="mb-8 text-sm text-muted-foreground">
         shadcn (Base UI) components on the Nambanao tokens, light and dark. Temporary page —
-        delete <code className="font-mono">app/design-preview</code> when done.
+        delete <code className="font-mono">app/(site)/design-preview</code> and <code className="font-mono">components/design-preview.tsx</code> when done.
       </p>
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Light" />
-        <Panel title="Dark" dark />
+        <Panel title="Light" header={header} />
+        <Panel title="Dark" dark header={header} />
       </div>
     </main>
   );

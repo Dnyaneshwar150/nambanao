@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:where(.dark, .dark *));
 
 /* 2. LIGHT theme */
 :root {
@@ -58,6 +58,7 @@
 
 /* 3. DARK theme — same token names; primary stays the same coral in both themes */
 .dark {
+  color-scheme: dark; /* native scrollbars and form controls follow the theme */
   --background: lab(7.20476% 1.68892 2.90778);
   --foreground: lab(96.5348% 0.282526 1.88144);
   --card: lab(11.8179% 1.75979 3.38255);

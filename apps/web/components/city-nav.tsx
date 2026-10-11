@@ -1,6 +1,6 @@
 "use client";
 
-import { CITIES, type CitySlug } from "@repo/shared";
+import type { CatalogueCity, CitySlug } from "@repo/shared";
 import { usePathname } from "next/navigation";
 import { HoverIconLink } from "@/components/hover-icon-link";
 import type { AnimatedIcon } from "@/components/ui/animated-icon";
@@ -18,21 +18,23 @@ const CITY_ICONS: Record<CitySlug, AnimatedIcon> = {
   bengaluru: VidhanaSoudhaIcon,
 };
 
-// The header's "Cities" nav: one link per shared City showing its landmark icon and name (name
-// visually hidden on narrow screens). Links keep the current Category: on /restaurants-cafes,
-// "Pune" goes to /pune/restaurants-cafes. The City in the current path is marked current.
-export function CityNav() {
+// The header's "Cities" nav: one link per active City showing its landmark icon and name (name
+// visually hidden on narrow screens). Links keep the current Category where that City has it:
+// on /restaurants-cafes, "Pune" goes to /pune/restaurants-cafes, or to /pune if Pune doesn't.
+// The City in the current path is marked current.
+export function CityNav({ cities }: { cities: CatalogueCity[] }) {
   const { city: currentCity, category } = parseListingPath(usePathname());
 
   return (
     <nav aria-label="Cities">
       <ul className="flex items-center gap-1 md:gap-3 lg:gap-5">
-        {CITIES.map(({ slug, name }) => {
+        {cities.map(({ slug, name, categories }) => {
           const current = slug === currentCity;
+          const keptCategory = category && categories.includes(category) ? category : null;
           return (
             <li key={slug}>
               <HoverIconLink
-                href={listingPath(slug, category)}
+                href={listingPath(slug, keptCategory)}
                 Icon={CITY_ICONS[slug]}
                 iconSize={22}
                 aria-current={current ? "page" : undefined}
