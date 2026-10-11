@@ -14,14 +14,18 @@ _Avoid_: Region, province
 
 **City**:
 A city Nambanao operates in, belonging to exactly one State. City names are only unique within
-a State.
+a State. A City can be deactivated; an inactive City is hidden from the site entirely, with no
+"coming soon" state.
 _Avoid_: Location, area, market
 
 ### Catalogue
 
 **Category**:
 An admin-curated type of business (e.g. "Restaurants & Cafes"), shared by all Cities, flat with
-no sub-categories. A retired Category is deactivated, never deleted.
+no sub-categories. A retired Category is deactivated, never deleted. A Category only appears on
+the site where it is a City Category of an active City; one switched on nowhere is hidden.
+New Cities and Categories arrive with a release (each with its icon); after that, they are
+only ever switched on and off, never created ad hoc.
 _Avoid_: Type, vertical, industry, sub-category
 
 **City Category**:
