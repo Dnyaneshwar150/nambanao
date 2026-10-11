@@ -17,3 +17,9 @@ export type ApiErrorResponse = {
 
 export { CATEGORIES, type CategorySlug } from "./categories";
 export { CITIES, type CitySlug } from "./cities";
+export {
+  createBusinessSchema,
+  type AvailableCityCategory,
+  type BusinessResponse,
+  type CreateBusinessInput,
+} from "./business";

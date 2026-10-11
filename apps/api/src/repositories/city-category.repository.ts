@@ -1,0 +1,38 @@
+import type { Prisma } from "../generated/prisma/client.js";
+import { prisma } from "../lib/prisma.js";
+
+// The availability rule, in one place: a City Category is open for listing only when it, its
+// City and its Category are all active. `city`/`category` narrow which pair is wanted.
+function availableWhere(
+  city: Prisma.CityWhereInput = {},
+  category: Prisma.CategoryWhereInput = {},
+): Prisma.CityCategoryWhereInput {
+  return {
+    isActive: true,
+    city: { ...city, isActive: true },
+    category: { ...category, isActive: true },
+  };
+}
+
+// Returns the City only if it is active, so inactive Cities read as not found.
+export function findActiveCityBySlug(slug: string) {
+  return prisma.city.findFirst({ where: { slug, isActive: true }, select: { id: true } });
+}
+
+// Categories open for listing in a City, in display order.
+export async function findAvailableCategories(cityId: number) {
+  const rows = await prisma.cityCategory.findMany({
+    where: availableWhere({ id: cityId }),
+    select: { category: { select: { slug: true, name: true, sortOrder: true } } },
+    orderBy: { category: { sortOrder: "asc" } },
+  });
+  return rows.map((row) => row.category);
+}
+
+// The City Category for this City/Category slug pair, or null when it isn't available.
+export function findAvailableCityCategory(citySlug: string, categorySlug: string) {
+  return prisma.cityCategory.findFirst({
+    where: availableWhere({ slug: citySlug }, { slug: categorySlug }),
+    select: { cityId: true, categoryId: true },
+  });
+}

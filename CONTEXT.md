@@ -31,8 +31,31 @@ _Avoid_: City-specific category, local category
 
 **Business**:
 One physical location listed by an owner, in exactly one City and exactly one Category, which
-must be a City Category of that City. A Business's name is fixed once it is listed.
+must be a City Category of that City. A Business's name and Category are fixed once it is
+listed; names need not be unique, even within one Ranking. In Real Estate, a Business is one project (not the builder or agency behind it), so a
+builder with four projects lists four Businesses. A Business is live as soon as it is listed,
+with no approval step. It has no page of its own: people only ever see it as a row in its
+Ranking.
 _Avoid_: Entity, listing, shop, vendor
+
+**Locality**:
+The neighbourhood within a City where a Business sits (e.g. "Koregaon Park" in Pune). Shown
+next to the Business's name in its Ranking, so same-named Businesses (e.g. two branches of a
+chain) can be told apart.
+_Avoid_: Area, location, zone
+
+**Owner**:
+The person who lists and manages Businesses. An Owner can hold many Businesses; each Business
+has exactly one Owner.
+_Avoid_: Vendor, merchant, seller, client
+
+**Category Details**:
+The facts about a Business that only make sense for its Category (e.g. a restaurant's cuisine,
+a hotel's star rating, a real estate project's BHK options). Its shape is set by the Category,
+mostly optional, and only ever displayed, never filtered or sorted on. Fields are only
+ever added, never removed or made required, so older Businesses stay valid. Facts every
+Business has (address, phone, opening hours, …) are not Category Details.
+_Avoid_: Attributes, metadata, specs, extra fields
 
 ### Discovery
 

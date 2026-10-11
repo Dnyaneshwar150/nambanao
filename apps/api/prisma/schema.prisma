@@ -69,10 +69,33 @@ model CityCategory {
   createdAt  DateTime @default(now()) @map("created_at")
   updatedAt  DateTime @updatedAt @map("updated_at")
 
-  city     City     @relation(fields: [cityId], references: [id])
-  category Category @relation(fields: [categoryId], references: [id])
+  city       City       @relation(fields: [cityId], references: [id])
+  category   Category   @relation(fields: [categoryId], references: [id])
+  businesses Business[]
 
   @@id([cityId, categoryId])
   @@index([categoryId])
   @@map("city_categories")
+}
+
+// One physical location in exactly one City Category; the composite FK makes any other
+// City/Category pair impossible. Name, City and Category are fixed once listed. Names are not
+// unique, so `locality` tells same-named Businesses apart in a Ranking.
+model Business {
+  id          Int      @id @default(autoincrement())
+  cityId      Int      @map("city_id")
+  categoryId  Int      @map("category_id")
+  name        String
+  addressLine String   @map("address_line")
+  locality    String
+  pincode     String
+  phone       String
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  cityCategory CityCategory @relation(fields: [cityId, categoryId], references: [cityId, categoryId])
+
+  @@index([cityId, categoryId])
+  @@map("businesses")
 }
