@@ -1,26 +1,27 @@
-import { CATEGORIES, CITIES } from "@repo/shared";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ClaimBar } from "@/components/claim-bar";
-import { findCategory, findCity } from "@/lib/listing-routes";
+import { getCatalogue } from "@/lib/api-client";
+import { findCategory, findCity } from "@/lib/catalogue";
 
-// Only real City × Category pairs exist; anything else (e.g. /restaurants-cafes/pune) is a 404.
-export const dynamicParams = false;
-
+// Nothing is built at deploy time: each page renders on first visit and is cached, refreshing
+// with the catalogue (every 5 minutes), so the build never needs the API.
 export function generateStaticParams() {
-  return CITIES.flatMap((city) =>
-    CATEGORIES.map((category) => ({ slug: city.slug, category: category.slug })),
-  );
+  return [];
 }
 
 type Props = { params: Promise<{ slug: string; category: string }> };
 
-// The City and Category for /{city}/{category}, or undefined when either slug isn't real.
+// What /{city}/{category} shows, or undefined when the Category isn't available in that active
+// City (including /restaurants-cafes/pune and slugs outside the code lists), which is a 404.
 async function pageFor(params: Props["params"]) {
   const { slug, category: categorySlug } = await params;
-  const city = findCity(slug);
-  const category = findCategory(categorySlug);
-  if (city && category) return { city, category, heading: `Top ${category.name} in ${city.name}` };
+  const catalogue = await getCatalogue();
+  const city = findCity(catalogue, slug);
+  const category = findCategory(catalogue, categorySlug);
+  if (city && category && city.categories.includes(category.slug)) {
+    return { catalogue, city, category, heading: `Top ${category.name} in ${city.name}` };
+  }
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -36,7 +37,7 @@ export default async function CityCategoryPage({ params }: Props) {
   return (
     <main className="mx-auto w-full max-w-310 px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{page.heading}</h1>
-      <ClaimBar city={page.city.slug} category={page.category.slug} />
+      <ClaimBar catalogue={page.catalogue} city={page.city.slug} category={page.category.slug} />
     </main>
   );
 }

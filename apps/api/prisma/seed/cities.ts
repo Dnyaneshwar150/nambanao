@@ -13,15 +13,26 @@ const CORE_CATEGORIES: CategorySlug[] = [
 
 // City-specific picks on top of the core list. Seed policy, so it lives here, not in @repo/shared.
 const EXTRA_CATEGORIES: Record<CitySlug, CategorySlug[]> = {
-  // Top city for hobby-class searches; large events/wedding market
-  mumbai: ["arts-music-hobby-classes", "events-venues", "wedding-party-services"],
-  // Student city + IT families; strong wellness/hobby-class demand
-  pune: ["wellness-yoga", "arts-music-hobby-classes", "childcare-daycare"],
-  // Big retail/market economy and a large wedding and events market
-  delhi: ["retail-shopping", "wedding-party-services", "events-venues"],
-  // Tech workforce prioritising wellness, sport, and daycare
-  bengaluru: ["wellness-yoga", "sports-activities", "childcare-daycare"],
+  // Top city for hobby-class searches; large events/wedding market; tourism and business travel
+  mumbai: ["arts-music-hobby-classes", "events-venues", "wedding-party-services", "hotels-accommodation"],
+  // Student city + IT families; strong wellness/hobby-class demand; renters need home services
+  pune: ["wellness-yoga", "arts-music-hobby-classes", "childcare-daycare", "home-services"],
+  // Big retail/market economy and a large wedding and events market; tourism hub
+  delhi: ["retail-shopping", "wedding-party-services", "events-venues", "hotels-accommodation"],
+  // Tech workforce prioritising wellness, sport, and daycare; business travel; home services
+  bengaluru: [
+    "wellness-yoga",
+    "sports-activities",
+    "childcare-daycare",
+    "hotels-accommodation",
+    "home-services",
+  ],
 };
+
+// The Categories the seed switches on in a City.
+export function seededCategories(city: CitySlug): CategorySlug[] {
+  return [...CORE_CATEGORIES, ...EXTRA_CATEGORIES[city]];
+}
 
 // Idempotent: upserts the shared City list by slug (list order is sortOrder) and enables each
 // city's categories. Never deletes or disables anything — a category dropped from these lists
@@ -35,7 +46,7 @@ export async function seedCities(prisma: PrismaClient) {
       create: { name, slug, stateId: state.id, sortOrder },
     });
 
-    for (const categorySlug of [...CORE_CATEGORIES, ...EXTRA_CATEGORIES[slug]]) {
+    for (const categorySlug of seededCategories(slug)) {
       const category = await prisma.category.findUniqueOrThrow({ where: { slug: categorySlug } });
       await prisma.cityCategory.upsert({
         where: { cityId_categoryId: { cityId: city.id, categoryId: category.id } },

@@ -29,6 +29,23 @@ export async function findAvailableCategories(cityId: number) {
   return rows.map((row) => row.category);
 }
 
+// Active Cities in display order, each with its available Categories in display order.
+export function findActiveCitiesWithCategories() {
+  return prisma.city.findMany({
+    where: { isActive: true },
+    orderBy: { sortOrder: "asc" },
+    select: {
+      slug: true,
+      name: true,
+      cityCategories: {
+        where: availableWhere(),
+        orderBy: { category: { sortOrder: "asc" } },
+        select: { category: { select: { slug: true, name: true, sortOrder: true } } },
+      },
+    },
+  });
+}
+
 // The City Category for this City/Category slug pair, or null when it isn't available.
 export function findAvailableCityCategory(citySlug: string, categorySlug: string) {
   return prisma.cityCategory.findFirst({

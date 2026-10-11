@@ -1,5 +1,6 @@
 "use client";
 
+import type { CatalogueCity } from "@repo/shared";
 import { useReducedMotion } from "motion/react";
 import { useRef, useState, type ReactNode } from "react";
 import { CityNav } from "@/components/city-nav";
@@ -9,9 +10,9 @@ import SearchIcon from "@/components/ui/search-icon";
 import type { AnimatedIconHandle } from "@/components/ui/types";
 
 // The site header's first row: `children` (brand and visitor chip, server-rendered) on the
-// left; City links, a search button and the theme toggle on the right. The search button opens
-// a full-width "Search businesses" row underneath; Escape or the button again closes it.
-export function HeaderTopRow({ children }: { children: ReactNode }) {
+// left; links to `cities`, a search button and the theme toggle on the right. The search button
+// opens a full-width "Search businesses" row underneath; Escape or the button again closes it.
+export function HeaderTopRow({ cities, children }: { cities: CatalogueCity[]; children: ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const iconRef = useRef<AnimatedIconHandle>(null);
@@ -32,7 +33,7 @@ export function HeaderTopRow({ children }: { children: ReactNode }) {
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         {children}
         <div className="ml-auto flex items-center gap-2">
-          <CityNav />
+          <CityNav cities={cities} />
           <Button
             ref={buttonRef}
             size="icon"

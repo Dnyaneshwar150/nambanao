@@ -3,7 +3,6 @@ import type { AnimatedIcon } from "@/components/ui/animated-icon";
 import BookIcon from "@/components/ui/book-icon";
 import FlameIcon from "@/components/ui/flame-icon";
 import HandHeartIcon from "@/components/ui/hand-heart-icon";
-import HashtagIcon from "@/components/ui/hashtag-icon";
 import HeartIcon from "@/components/ui/heart-icon";
 import HomeIcon from "@/components/ui/home-icon";
 import HotelIcon from "@/components/ui/hotel-icon";
@@ -35,8 +34,8 @@ const CATEGORY_ICONS: Record<CategorySlug, AnimatedIcon> = {
   "sports-activities": TrophyIcon,
 };
 
-// Hover icon for a Category slug. Takes any string so a Category added later (not yet in the
-// map) falls back to a generic hashtag instead of breaking the header or /categories.
-export function categoryIcon(slug: string): AnimatedIcon {
-  return CATEGORY_ICONS[slug as CategorySlug] ?? HashtagIcon;
+// Hover icon for a Category slug. The map is exhaustive and the catalogue only carries slugs
+// from the code list, so there is no fallback icon.
+export function categoryIcon(slug: CategorySlug): AnimatedIcon {
+  return CATEGORY_ICONS[slug];
 }

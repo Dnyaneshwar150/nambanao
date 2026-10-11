@@ -2,15 +2,15 @@
 
 import { Dialog } from "@base-ui/react/dialog";
 import {
-  CATEGORIES,
-  CITIES,
   createBusinessSchema,
   type BusinessResponse,
+  type CatalogueResponse,
   type CreateBusinessInput,
 } from "@repo/shared";
 import { CheckCircle2, ChevronDown, X } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { postBusiness } from "@/lib/api-client";
+import { categoriesIn, findCategory, findCity } from "@/lib/catalogue";
 
 type FormValues = Record<keyof CreateBusinessInput, string>;
 type FieldErrors = Partial<Record<keyof CreateBusinessInput, string>>;
@@ -44,13 +44,17 @@ function SelectInput({ invalid, ...props }: React.ComponentProps<"select"> & { i
 
 // The "Claim rank" modal: collects every Business field, validates with the shared schema,
 // then POSTs to the API. `initial` pre-fills what the claim bar already knows (name, City,
-// Category); `bid` is shown for context only, since bidding isn't built yet.
+// Category); `bid` is shown for context only, since bidding isn't built yet. The City dropdown
+// offers the catalogue's Cities and the Category dropdown the selected City's available
+// Categories; switching City clears a Category the new City doesn't have.
 export function ClaimBusinessDialog({
+  catalogue,
   open,
   onOpenChange,
   initial,
   bid,
 }: {
+  catalogue: CatalogueResponse;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initial: Pick<FormValues, "name" | "citySlug" | "categorySlug">;
@@ -72,6 +76,15 @@ export function ClaimBusinessDialog({
   const set = (field: keyof FormValues) => (e: { target: { value: string } }) =>
     setValues((v) => ({ ...v, [field]: e.target.value }));
   const invalid = (field: keyof FormValues) => (errors[field] ? true : undefined);
+  const categories = categoriesIn(catalogue, values.citySlug);
+
+  function onCityChange(e: { target: { value: string } }) {
+    const citySlug = e.target.value;
+    setValues((v) => {
+      const kept = categoriesIn(catalogue, citySlug).some((c) => c.slug === v.categorySlug);
+      return { ...v, citySlug, categorySlug: kept ? v.categorySlug : "" };
+    });
+  }
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -99,8 +112,8 @@ export function ClaimBusinessDialog({
     if (Object.keys(fieldErrors).length === 0) setFormError(result.message);
   }
 
-  const cityName = CITIES.find((c) => c.slug === created?.citySlug)?.name;
-  const categoryName = CATEGORIES.find((c) => c.slug === created?.categorySlug)?.name;
+  const cityName = created && findCity(catalogue, created.citySlug)?.name;
+  const categoryName = created && findCategory(catalogue, created.categorySlug)?.name;
 
   return (
     <Dialog.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
@@ -146,15 +159,15 @@ export function ClaimBusinessDialog({
                   </Field>
                 </div>
                 <Field label="City" error={errors.citySlug}>
-                  <SelectInput value={values.citySlug} onChange={set("citySlug")} invalid={invalid("citySlug")}>
+                  <SelectInput value={values.citySlug} onChange={onCityChange} invalid={invalid("citySlug")}>
                     <option value="" disabled>Choose a city</option>
-                    {CITIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                    {catalogue.cities.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </SelectInput>
                 </Field>
                 <Field label="Category" error={errors.categorySlug}>
                   <SelectInput value={values.categorySlug} onChange={set("categorySlug")} invalid={invalid("categorySlug")}>
                     <option value="" disabled>Choose a category</option>
-                    {CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                    {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </SelectInput>
                 </Field>
                 <div className="sm:col-span-2">

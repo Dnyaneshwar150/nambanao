@@ -1,27 +1,34 @@
 "use client";
 
-import type { CategorySlug } from "@repo/shared";
+import type { CatalogueResponse, CategorySlug } from "@repo/shared";
 import { usePathname } from "next/navigation";
 import { HoverIconLink } from "@/components/hover-icon-link";
 import GlobeIcon from "@/components/ui/globe-icon";
 import LayoutDashboardIcon from "@/components/ui/layout-dashboard-icon";
 import { categoryIcon } from "@/lib/category-icons";
+import { categoriesIn, findCity } from "@/lib/catalogue";
 import { listingPath, parseListingPath } from "@/lib/listing-routes";
 
-// The Categories shown in the bar, with short labels so the bar fits without scrolling.
-// Every Category (full names) is on /categories, behind "Explore".
-const BAR_CATEGORIES: { slug: CategorySlug; label: string }[] = [
-  { slug: "real-estate", label: "Real Estate" },
-  { slug: "hotels-accommodation", label: "Hotels" },
-  { slug: "restaurants-cafes", label: "Restaurants" },
-  { slug: "healthcare-clinics", label: "Healthcare" },
-  { slug: "education-coaching", label: "Education" },
-  { slug: "gyms-fitness", label: "Fitness" },
-  { slug: "salons-beauty", label: "Salons" },
-  { slug: "retail-shopping", label: "Shopping" },
-];
+// Short pill labels so the bar fits without scrolling; a Category without one shows its full
+// name. Every Category (full names) is on /categories, behind "Explore".
+const SHORT_LABELS: Partial<Record<CategorySlug, string>> = {
+  "hotels-accommodation": "Hotels",
+  "restaurants-cafes": "Restaurants",
+  "healthcare-clinics": "Healthcare",
+  "education-coaching": "Education",
+  "gyms-fitness": "Fitness",
+  "salons-beauty": "Salons",
+  "retail-shopping": "Shopping",
+  "events-venues": "Events",
+  "wellness-yoga": "Wellness",
+  "arts-music-hobby-classes": "Hobby Classes",
+  "wedding-party-services": "Weddings",
+  "childcare-daycare": "Childcare",
+  "sports-activities": "Sports",
+};
 
-// Narrow screens show fewer Categories (by position in BAR_CATEGORIES) rather than scrolling.
+// One entry per pill, so the bar holds at most this many Categories; the rest are reached
+// through "Explore". Narrow screens show fewer (by position in the bar) rather than scrolling.
 const VISIBLE_FROM = [
   "",
   "hidden sm:block",
@@ -40,12 +47,15 @@ const PILL_SELECTED = "bg-primary text-primary-foreground";
 // Idle pill icons are coral in light mode and follow the text colour in dark mode.
 const ICON_IDLE = "text-primary dark:text-inherit";
 
-// The header's "Categories" nav: "All", the BAR_CATEGORIES pills, then "Explore" (/categories)
-// at the right end. Pills keep the current City: on /pune, "Restaurants" goes to
-// /pune/restaurants-cafes and "All" back to /pune. The selected Category is the coral pill.
-export function CategoryBar() {
+// The header's "Categories" nav: "All", the first 8 Categories in display order, then
+// "Explore" (/categories) at the right end. On a City page the pills are that City's available
+// Categories and keep the City: on /pune, "Restaurants" goes to /pune/restaurants-cafes and
+// "All" back to /pune. With no City, they are the visible Categories. The selected Category
+// is the coral pill.
+export function CategoryBar({ catalogue }: { catalogue: CatalogueResponse }) {
   const pathname = usePathname();
   const { city, category } = parseListingPath(pathname);
+  const categories = city && findCity(catalogue, city) ? categoriesIn(catalogue, city) : catalogue.categories;
   // "All" is only selected on a listing page with no Category (/ or /{city}).
   const onListing = pathname === "/" || city !== null;
 
@@ -67,10 +77,10 @@ export function CategoryBar() {
             All
           </HoverIconLink>
         </li>
-        {BAR_CATEGORIES.map(({ slug, label }, i) => (
+        {categories.slice(0, VISIBLE_FROM.length).map(({ slug, name }, i) => (
           <li key={slug} className={VISIBLE_FROM[i]}>
             <HoverIconLink Icon={categoryIcon(slug)} {...pill(slug)}>
-              {label}
+              {SHORT_LABELS[slug] ?? name}
             </HoverIconLink>
           </li>
         ))}

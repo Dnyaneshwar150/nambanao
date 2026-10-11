@@ -15,8 +15,9 @@ export type ApiErrorResponse = {
   error: { code: string; details: ErrorDetail[] };
 };
 
-export { CATEGORIES, type CategorySlug } from "./categories";
-export { CITIES, type CitySlug } from "./cities";
+export { CATEGORIES, isCategorySlug, type CategorySlug } from "./categories";
+export { CITIES, isCitySlug, type CitySlug } from "./cities";
+export type { CatalogueCategory, CatalogueCity, CatalogueResponse } from "./catalogue";
 export {
   createBusinessSchema,
   type AvailableCityCategory,

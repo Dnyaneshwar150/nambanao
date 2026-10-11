@@ -1,9 +1,10 @@
 "use client";
 
-import { CATEGORIES, type CategorySlug, type CitySlug } from "@repo/shared";
+import type { CatalogueResponse, CategorySlug, CitySlug } from "@repo/shared";
 import { ChevronDown, Minus, Plus, Store, Trophy } from "lucide-react";
 import { useState } from "react";
 import { ClaimBusinessDialog } from "@/components/claim-business-dialog";
+import { categoriesIn } from "@/lib/catalogue";
 
 // Placeholder bid until bidding exists: the price shown for #1 and how far -/+ move it.
 const STARTING_BID = 17006;
@@ -19,8 +20,17 @@ const STEPPER =
 
 // "Claim #1 for ₹…" call to action shown above a Ranking. The bid, period toggle and
 // stepper are placeholders until bidding is built; "Claim rank" opens the listing dialog
-// pre-filled with the typed name, this City and the chosen Category.
-export function ClaimBar({ city, category }: { city: CitySlug; category?: CategorySlug }) {
+// pre-filled with the typed name, this City and the chosen Category. The Category dropdown
+// offers only this City's available Categories from the catalogue.
+export function ClaimBar({
+  catalogue,
+  city,
+  category,
+}: {
+  catalogue: CatalogueResponse;
+  city: CitySlug;
+  category?: CategorySlug;
+}) {
   const [period, setPeriod] = useState<(typeof PERIODS)[number]>("All-time");
   const [bid, setBid] = useState(STARTING_BID);
   const [name, setName] = useState("");
@@ -101,7 +111,7 @@ export function ClaimBar({ city, category }: { city: CitySlug; category?: Catego
             }`}
           >
             <option value="" disabled>Choose a category</option>
-            {CATEGORIES.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+            {categoriesIn(catalogue, city).map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
           </select>
           <ChevronDown className="pointer-events-none absolute top-1/2 right-4 size-4 -translate-y-1/2 text-muted-foreground" />
         </div>
@@ -115,6 +125,7 @@ export function ClaimBar({ city, category }: { city: CitySlug; category?: Catego
       </form>
 
       <ClaimBusinessDialog
+        catalogue={catalogue}
         key={dialogKey}
         open={open}
         onOpenChange={setOpen}

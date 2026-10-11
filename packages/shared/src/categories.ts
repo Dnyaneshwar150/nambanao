@@ -19,3 +19,8 @@ export const CATEGORIES = [
 ] as const;
 
 export type CategorySlug = (typeof CATEGORIES)[number]["slug"];
+
+// True when `slug` is in the code list, so it is guaranteed an icon and a label.
+export function isCategorySlug(slug: string): slug is CategorySlug {
+  return CATEGORIES.some((category) => category.slug === slug);
+}

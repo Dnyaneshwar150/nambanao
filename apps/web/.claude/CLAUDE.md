@@ -64,3 +64,10 @@ pnpm --filter web typecheck
   rendered and is crawlable. City pages are public-facing and depend on SEO.
 - Keep the city as part of the route (for example `app/[city]/...`) so each city's results have
   their own URL.
+- Which Cities and Categories the site shows comes from `GET /catalogue` via `getCatalogue()` in
+  [lib/api-client.ts](../lib/api-client.ts) (cached 5 minutes), never from `CITIES`/`CATEGORIES`
+  in `@repo/shared`, which are only the universe of what can exist (icons, labels, typed slugs).
+- The build must not need the API. Public pages live in the `app/(site)` route group, whose
+  layout renders the catalogue-reading header. Dynamic routes return `[]` from
+  `generateStaticParams` (rendered on first visit, then cached); static pages there call
+  `await connection()` so they render at request time. The 404 page sits outside the group.
