@@ -21,3 +21,19 @@ export function parseListingPath(pathname: string): ListingSelection {
 export function listingPath(city: CitySlug | null, category: CategorySlug | null): string {
   return "/" + [city, category].filter(Boolean).join("/");
 }
+
+// Ranking pages are a `?page=N` query on the listing URL; page 1 is the bare URL so it has one
+// canonical address.
+
+// The Ranking page a `?page=` value asks for: 1 when absent, undefined when it isn't a whole
+// number from 1 up (the page treats that as a 404).
+export function rankingPage(raw: string | string[] | undefined): number | undefined {
+  if (raw === undefined) return 1;
+  const page = Number(raw);
+  return Number.isInteger(page) && page >= 1 ? page : undefined;
+}
+
+// The URL of Ranking page `page` under a listing path.
+export function rankingPageHref(path: string, page: number): string {
+  return page === 1 ? path : `${path}?page=${page}`;
+}

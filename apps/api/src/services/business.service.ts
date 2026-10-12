@@ -1,17 +1,25 @@
-import type { BusinessResponse, CreateBusinessInput } from "@repo/shared";
+import type {
+  BusinessRankingResponse,
+  BusinessResponse,
+  CreateBusinessRequest,
+} from "@repo/shared";
 import { ERROR_CODES } from "../errors/error.codes.js";
 import { ValidationError } from "../errors/validation.error.js";
-import { insertBusiness } from "../repositories/business.repository.js";
+import {
+  findRankedBusinesses,
+  insertBusiness,
+} from "../repositories/business.repository.js";
 import {
   findActiveCityBySlug,
   findAvailableCityCategory,
 } from "../repositories/city-category.repository.js";
+import type { ListBusinessesInput } from "../validators/business.validator.js";
+import { consumePhoneVerification } from "./otp.service.js";
 
-// Lists a Business. Throws ValidationError when the City/Category pair isn't an available City
-// Category (the same rule as the available-categories dropdown), blaming the City field when
-// the City itself is unknown or inactive.
-export async function createBusiness(input: CreateBusinessInput): Promise<BusinessResponse> {
-  const { citySlug, categorySlug, ...fields } = input;
+export async function createBusiness(
+  input: CreateBusinessRequest,
+): Promise<BusinessResponse> {
+  const { citySlug, categorySlug, verificationToken, ...fields } = input;
 
   const cityCategory = await findAvailableCityCategory(citySlug, categorySlug);
   if (!cityCategory) {
@@ -21,13 +29,25 @@ export async function createBusiness(input: CreateBusinessInput): Promise<Busine
       ERROR_CODES.CITY_CATEGORY_UNAVAILABLE,
       [
         cityIsActive
-          ? { field: "categorySlug", message: "This Category is not open for listing in this City" }
+          ? {
+              field: "categorySlug",
+              message: "This Category is not open for listing in this City",
+            }
           : { field: "citySlug", message: "This City is not open for listing" },
       ],
     );
   }
 
-  const business = await insertBusiness({ ...cityCategory, ...fields });
+  await consumePhoneVerification(
+    verificationToken,
+    fields.phone,
+    "business_listing",
+  );
+  const business = await insertBusiness({
+    ...cityCategory,
+    ...fields,
+    phoneVerifiedAt: new Date(),
+  });
 
   return {
     id: business.id,
@@ -38,7 +58,34 @@ export async function createBusiness(input: CreateBusinessInput): Promise<Busine
     locality: business.locality,
     pincode: business.pincode,
     phone: business.phone,
+    website: business.website,
     description: business.description,
     createdAt: business.createdAt.toISOString(),
   };
+}
+
+// One page of the Ranking for an optional City and Category, top first. Ranks are global, so
+// page 2 of 20 starts at #21.
+export async function listRankedBusinesses({
+  city,
+  category,
+  page,
+  pageSize,
+}: ListBusinessesInput): Promise<BusinessRankingResponse> {
+  const skip = (page - 1) * pageSize;
+  const [rows, total] = await findRankedBusinesses(
+    city,
+    category,
+    skip,
+    pageSize,
+  );
+
+  const businesses = rows.map(({ cityCategory, ...business }, index) => ({
+    rank: skip + index + 1,
+    ...business,
+    city: cityCategory.city,
+    category: cityCategory.category,
+  }));
+
+  return { businesses, total, page, pageSize };
 }

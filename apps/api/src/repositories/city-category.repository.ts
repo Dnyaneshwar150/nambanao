@@ -3,7 +3,7 @@ import { prisma } from "../lib/prisma.js";
 
 // The availability rule, in one place: a City Category is open for listing only when it, its
 // City and its Category are all active. `city`/`category` narrow which pair is wanted.
-function availableWhere(
+export function availableWhere(
   city: Prisma.CityWhereInput = {},
   category: Prisma.CategoryWhereInput = {},
 ): Prisma.CityCategoryWhereInput {

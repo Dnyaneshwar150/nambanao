@@ -82,20 +82,47 @@ model CityCategory {
 // City/Category pair impossible. Name, City and Category are fixed once listed. Names are not
 // unique, so `locality` tells same-named Businesses apart in a Ranking.
 model Business {
-  id          Int      @id @default(autoincrement())
-  cityId      Int      @map("city_id")
-  categoryId  Int      @map("category_id")
-  name        String
-  addressLine String   @map("address_line")
-  locality    String
-  pincode     String
-  phone       String
-  description String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
+  id              Int       @id @default(autoincrement())
+  cityId          Int       @map("city_id")
+  categoryId      Int       @map("category_id")
+  name            String
+  addressLine     String    @map("address_line")
+  locality        String
+  pincode         String
+  phone           String
+  // Required for new listings (API-enforced); null only on Businesses listed before it existed.
+  website         String?
+  // When the phone was proven by OTP. Every Business created through the API has it.
+  phoneVerifiedAt DateTime? @map("phone_verified_at")
+  description     String?
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
 
   cityCategory CityCategory @relation(fields: [cityId, categoryId], references: [cityId, categoryId])
 
   @@index([cityId, categoryId])
   @@map("businesses")
+}
+
+// One OTP texted to a phone for a purpose (e.g. "business_listing"). Drives the resend
+// cooldown, hourly send limit and attempt count; only the newest code per phone+purpose is
+// checked. `codeHash` is null when the OTP provider generates and checks the code itself
+// (Twilio Verify). The token issued on success is stored as an HMAC, never in plain text. Rows
+// are short-lived; expired ones can be deleted at any time.
+model OtpCode {
+  id              Int       @id @default(autoincrement())
+  phone           String
+  purpose         String
+  codeHash        String?   @map("code_hash")
+  attempts        Int       @default(0)
+  expiresAt       DateTime  @map("expires_at")
+  verifiedAt      DateTime? @map("verified_at")
+  // Set on successful verification; the flow's own request spends it once.
+  tokenHash       String?   @unique @map("token_hash")
+  tokenExpiresAt  DateTime? @map("token_expires_at")
+  tokenConsumedAt DateTime? @map("token_consumed_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+
+  @@index([phone, purpose, createdAt])
+  @@map("otp_codes")
 }

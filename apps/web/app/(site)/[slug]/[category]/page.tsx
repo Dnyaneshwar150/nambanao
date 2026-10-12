@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { BusinessRanking } from "@/components/business-ranking";
 import { ClaimBar } from "@/components/claim-bar";
-import { getCatalogue } from "@/lib/api-client";
+import { getCatalogue, getRanking } from "@/lib/api-client";
 import { findCategory, findCity } from "@/lib/catalogue";
+import { listingPath, rankingPage } from "@/lib/listing-routes";
 
 // Nothing is built at deploy time: each page renders on first visit and is cached, refreshing
 // with the catalogue (every 5 minutes), so the build never needs the API.
@@ -29,15 +31,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return page ? { title: `${page.heading} · Nambanao` } : {};
 }
 
-// /{city}/{category}, e.g. /pune/restaurants-cafes: the claim bar, then (later) the Ranking.
-export default async function CityCategoryPage({ params }: Props) {
+// /{city}/{category} (?page=N), e.g. /pune/restaurants-cafes: the claim bar, then one page of
+// the Ranking. A malformed or past-the-end page number is a 404.
+export default async function CityCategoryPage({
+  params,
+  searchParams,
+}: Props & { searchParams: Promise<{ page?: string | string[] }> }) {
   const page = await pageFor(params);
-  if (!page) notFound();
+  const rankPage = rankingPage((await searchParams).page);
+  if (!page || !rankPage) notFound();
+
+  const ranking = await getRanking(page.city.slug, page.category.slug, rankPage);
+  if (rankPage > 1 && ranking.businesses.length === 0) notFound();
 
   return (
     <main className="mx-auto w-full max-w-310 px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{page.heading}</h1>
       <ClaimBar catalogue={page.catalogue} city={page.city.slug} category={page.category.slug} />
+      <BusinessRanking ranking={ranking} path={listingPath(page.city.slug, page.category.slug)} />
     </main>
   );
 }

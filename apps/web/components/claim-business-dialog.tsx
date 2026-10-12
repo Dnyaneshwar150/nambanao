@@ -3,13 +3,14 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
   createBusinessSchema,
+  OTP_LENGTH,
   type BusinessResponse,
   type CatalogueResponse,
   type CreateBusinessInput,
 } from "@repo/shared";
-import { CheckCircle2, ChevronDown, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
-import { postBusiness } from "@/lib/api-client";
+import { ArrowLeft, CheckCircle2, ChevronDown, ShieldCheck, X } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { postBusiness, sendOtp, verifyOtp } from "@/lib/api-client";
 import { categoriesIn, findCategory, findCity } from "@/lib/catalogue";
 
 type FormValues = Record<keyof CreateBusinessInput, string>;
@@ -42,11 +43,33 @@ function SelectInput({ invalid, ...props }: React.ComponentProps<"select"> & { i
   );
 }
 
-// The "Claim rank" modal: collects every Business field, validates with the shared schema,
-// then POSTs to the API. `initial` pre-fills what the claim bar already knows (name, City,
-// Category); `bid` is shown for context only, since bidding isn't built yet. The City dropdown
-// offers the catalogue's Cities and the Category dropdown the selected City's available
-// Categories; switching City clears a Category the new City doesn't have.
+// "Resend code" link that counts down to `availableAt` (ms timestamp) before it can be pressed.
+function ResendCode({ availableAt, busy, onResend }: { availableAt: number; busy: boolean; onResend: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (now >= availableAt) return;
+    const timer = setTimeout(() => setNow(Date.now()), 1000);
+    return () => clearTimeout(timer);
+  }, [now, availableAt]);
+
+  const wait = Math.ceil((availableAt - now) / 1000);
+  return wait > 0 ? (
+    <span className="text-sm text-muted-foreground tabular-nums">Resend code in {wait}s</span>
+  ) : (
+    <button type="button" disabled={busy} onClick={onResend} className="text-sm font-semibold text-primary hover:underline disabled:opacity-60">
+      Resend code
+    </button>
+  );
+}
+
+// The "Claim rank" modal, in two steps. "details" collects every Business field and validates
+// with the shared schema; continuing texts an OTP to the phone. "otp" takes the code, exchanges
+// it for a verification token and then POSTs the Business with it. The token is kept for the
+// phone it verified, so fixing a server-side form error doesn't need a new code.
+// `initial` pre-fills what the claim bar already knows (name, City, Category); `bid` is shown for
+// context only, since bidding isn't built yet. The City dropdown offers the catalogue's Cities
+// and the Category dropdown the selected City's available Categories; switching City clears a
+// Category the new City doesn't have.
 export function ClaimBusinessDialog({
   catalogue,
   open,
@@ -66,12 +89,18 @@ export function ClaimBusinessDialog({
     locality: "",
     pincode: "",
     phone: "",
+    website: "",
     description: "",
   }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<BusinessResponse>();
+  const [step, setStep] = useState<"details" | "otp">("details");
+  const [code, setCode] = useState("");
+  const [codeError, setCodeError] = useState<string>();
+  const [resendAt, setResendAt] = useState(0);
+  const [verified, setVerified] = useState<{ phone: string; token: string }>();
 
   const set = (field: keyof FormValues) => (e: { target: { value: string } }) =>
     setValues((v) => ({ ...v, [field]: e.target.value }));
@@ -86,19 +115,71 @@ export function ClaimBusinessDialog({
     });
   }
 
-  async function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setFormError(undefined);
-
+  // The form values parsed by the shared schema, or undefined after showing field errors.
+  function parseDetails(): CreateBusinessInput | undefined {
     const parsed = createBusinessSchema.safeParse(values);
     if (!parsed.success) {
       setErrors(Object.fromEntries(parsed.error.issues.map((i) => [i.path[0], i.message])));
-      return;
+      return undefined;
     }
     setErrors({});
+    return parsed.data;
+  }
+
+  // Details step: continue straight to listing if this phone is already verified, otherwise
+  // text a code and move to the OTP step.
+  async function onSubmitDetails(e: React.FormEvent) {
+    e.preventDefault();
+    setFormError(undefined);
+    const details = parseDetails();
+    if (!details) return;
+
+    if (verified?.phone === details.phone) return createListing(details, verified.token);
+    await requestCode(details.phone);
+  }
+
+  // Texts a code to `phone`. Errors land on the phone field (details step) or under the code
+  // input (OTP step, i.e. a resend).
+  async function requestCode(phone: string) {
+    setSubmitting(true);
+    const result = await sendOtp({ phone, purpose: "business_listing" });
+    setSubmitting(false);
+
+    if (result.ok) {
+      setStep("otp");
+      setCode("");
+      setCodeError(undefined);
+      setResendAt(Date.now() + result.data.resendInSeconds * 1000);
+      return;
+    }
+    const message = result.details.find((d) => d.field === "phone")?.message ?? result.message;
+    if (step === "otp") setCodeError(message);
+    else setErrors({ phone: message });
+  }
+
+  // OTP step: verify the code, then list the Business with the token it returns.
+  async function onSubmitCode(e: React.FormEvent) {
+    e.preventDefault();
+    const details = parseDetails();
+    if (!details) return setStep("details");
 
     setSubmitting(true);
-    const result = await postBusiness(parsed.data);
+    const result = await verifyOtp({ phone: details.phone, purpose: "business_listing", code });
+    setSubmitting(false);
+
+    if (!result.ok) {
+      setCodeError(result.details.find((d) => d.field === "code")?.message ?? result.message);
+      return;
+    }
+    setVerified({ phone: details.phone, token: result.data.verificationToken });
+    await createListing(details, result.data.verificationToken);
+  }
+
+  // POSTs the Business. Field errors send the owner back to the details step; a rejected token
+  // (field "phone") is dropped so continuing asks for a fresh code.
+  async function createListing(details: CreateBusinessInput, verificationToken: string) {
+    setSubmitting(true);
+    const result = await postBusiness({ ...details, verificationToken });
     setSubmitting(false);
 
     if (result.ok) {
@@ -108,8 +189,10 @@ export function ClaimBusinessDialog({
     const fieldErrors = Object.fromEntries(
       result.details.filter((d) => d.field).map((d) => [d.field, d.message]),
     );
+    if (fieldErrors.phone) setVerified(undefined);
     setErrors(fieldErrors);
     if (Object.keys(fieldErrors).length === 0) setFormError(result.message);
+    setStep("details");
   }
 
   const cityName = created && findCity(catalogue, created.citySlug)?.name;
@@ -123,12 +206,16 @@ export function ClaimBusinessDialog({
           <div className="flex items-start justify-between gap-4 border-b border-border px-6 pt-6 pb-4">
             <div>
               <Dialog.Title className="text-xl font-semibold tracking-tight">
-                {created ? "You're listed!" : "Claim your rank"}
+                {created ? "You're listed!" : step === "otp" ? "Verify your phone" : "Claim your rank"}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                {created
-                  ? "Your Business is saved. Bidding for a Position comes next."
-                  : <>Tell us about your Business. Bid: <span className="font-semibold text-primary">{bid}</span></>}
+                {created ? (
+                  "Your Business is saved. Bidding for a Position comes next."
+                ) : step === "otp" ? (
+                  <>Enter the {OTP_LENGTH}-digit code we texted to <span className="font-semibold text-foreground">+91 {values.phone}</span></>
+                ) : (
+                  <>Tell us about your Business. Bid: <span className="font-semibold text-primary">{bid}</span></>
+                )}
               </Dialog.Description>
             </div>
             <Dialog.Close
@@ -150,8 +237,45 @@ export function ClaimBusinessDialog({
                 Done
               </Dialog.Close>
             </div>
+          ) : step === "otp" ? (
+            <form onSubmit={onSubmitCode} noValidate className="flex min-h-0 flex-col">
+              <div className="flex flex-col items-center gap-4 px-6 py-8">
+                <ShieldCheck className="size-10 text-primary" />
+                <input
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH))}
+                  aria-label="Verification code"
+                  aria-invalid={codeError ? true : undefined}
+                  autoComplete="one-time-code"
+                  inputMode="numeric"
+                  autoFocus
+                  maxLength={OTP_LENGTH}
+                  placeholder={"•".repeat(OTP_LENGTH)}
+                  className={`${INPUT} h-14 max-w-60 text-center text-2xl font-semibold tracking-[0.5em] tabular-nums`}
+                />
+                {codeError && <p className="text-center text-sm text-destructive">{codeError}</p>}
+                <ResendCode availableAt={resendAt} busy={submitting} onResend={() => requestCode(values.phone)} />
+              </div>
+
+              <div className="flex justify-between gap-2 border-t border-border px-6 py-4">
+                <button
+                  type="button"
+                  onClick={() => setStep("details")}
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                >
+                  <ArrowLeft className="size-4" /> Edit details
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || code.length !== OTP_LENGTH}
+                  className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-60"
+                >
+                  {submitting ? "Verifying…" : "Verify & list"}
+                </button>
+              </div>
+            </form>
           ) : (
-            <form onSubmit={onSubmit} noValidate className="flex min-h-0 flex-col">
+            <form onSubmit={onSubmitDetails} noValidate className="flex min-h-0 flex-col">
               <div className="grid gap-4 overflow-y-auto px-6 py-5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <Field label="Business name" error={errors.name}>
@@ -181,14 +305,20 @@ export function ClaimBusinessDialog({
                 <Field label="Pincode" error={errors.pincode}>
                   <input className={INPUT} value={values.pincode} onChange={set("pincode")} aria-invalid={invalid("pincode")} inputMode="numeric" maxLength={6} placeholder="411001" />
                 </Field>
-                <div className="sm:col-span-2">
-                  <Field label="Phone" error={errors.phone}>
-                    <div className="relative">
-                      <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-muted-foreground">+91</span>
-                      <input className={`${INPUT} pl-12`} value={values.phone} onChange={set("phone")} aria-invalid={invalid("phone")} type="tel" inputMode="numeric" maxLength={10} placeholder="9876543210" />
-                    </div>
-                  </Field>
-                </div>
+                <Field label="Mobile number" error={errors.phone}>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-muted-foreground">+91</span>
+                    <input className={`${INPUT} pl-12`} value={values.phone} onChange={set("phone")} aria-invalid={invalid("phone")} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="9876543210" />
+                  </div>
+                  {verified?.phone === values.phone && !errors.phone && (
+                    <span className="inline-flex items-center gap-1 text-xs text-live">
+                      <ShieldCheck className="size-3.5" /> Verified
+                    </span>
+                  )}
+                </Field>
+                <Field label="Website" error={errors.website}>
+                  <input className={INPUT} value={values.website} onChange={set("website")} aria-invalid={invalid("website")} type="url" inputMode="url" autoComplete="url" placeholder="brewbean.in" />
+                </Field>
                 <div className="sm:col-span-2">
                   <Field label="Description" error={errors.description} optional>
                     <textarea className={`${INPUT} h-24 resize-none py-2.5`} value={values.description} onChange={set("description")} aria-invalid={invalid("description")} placeholder="What makes your Business worth a visit?" />
@@ -206,7 +336,7 @@ export function ClaimBusinessDialog({
                   disabled={submitting}
                   className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-60"
                 >
-                  {submitting ? "Saving…" : "Claim rank"}
+                  {submitting ? "Please wait…" : verified?.phone === values.phone ? "Claim rank" : "Send code"}
                 </button>
               </div>
             </form>
