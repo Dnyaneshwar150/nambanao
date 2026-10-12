@@ -69,6 +69,7 @@ export async function createBusiness(
 export async function listRankedBusinesses({
   city,
   category,
+  q,
   page,
   pageSize,
 }: ListBusinessesInput): Promise<BusinessRankingResponse> {
@@ -78,6 +79,7 @@ export async function listRankedBusinesses({
     category,
     skip,
     pageSize,
+    q,
   );
 
   const businesses = rows.map(({ cityCategory, ...business }, index) => ({

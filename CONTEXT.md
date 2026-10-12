@@ -73,3 +73,9 @@ _Avoid_: Listing, results, listing page, search results, best-of
 One numbered place (#1, #2, …) in a Ranking, which a Business holds only by bidding for it. A
 Position nobody holds is shown as open, inviting a bid.
 _Avoid_: Slot, spot, rank (as a noun for the place)
+
+**Business Search**:
+A cross-City, cross-Category text query that returns Businesses whose name or description
+matches the query. Distinct from a Ranking: results are not ordered by Position and carry no
+Position number. Accessed via a dedicated Search Results page (not a Ranking page).
+_Avoid_: Global search results, search ranking

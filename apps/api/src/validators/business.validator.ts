@@ -6,6 +6,7 @@ import { ValidationError } from "../errors/validation.error.js";
 export type ListBusinessesInput = {
   city?: string;
   category?: string;
+  q?: string;
   page: number;
   pageSize: number;
 };
@@ -27,7 +28,7 @@ function normalizeWebsite(raw: string): string | null {
 
 // Validates GET /businesses query params, coercing page/pageSize from strings.
 export function validateListBusinesses(query: unknown): ListBusinessesInput {
-  const { city, category, page, pageSize } = (query ?? {}) as Record<string, unknown>;
+  const { city, category, q, page, pageSize } = (query ?? {}) as Record<string, unknown>;
   const details: ErrorDetail[] = [];
 
   let parsedPage = 1;
@@ -51,6 +52,15 @@ export function validateListBusinesses(query: unknown): ListBusinessesInput {
     }
   }
 
+  let parsedQ: string | undefined;
+  if (typeof q === "string" && q.trim()) {
+    if (q.trim().length > 200) {
+      details.push({ field: "q", message: "q must be at most 200 characters" });
+    } else {
+      parsedQ = q.trim();
+    }
+  }
+
   if (details.length > 0) {
     throw new ValidationError("Invalid query", ERROR_CODES.VALIDATION_ERROR, details);
   }
@@ -58,6 +68,7 @@ export function validateListBusinesses(query: unknown): ListBusinessesInput {
   return {
     city: typeof city === "string" && city.trim() ? city.trim() : undefined,
     category: typeof category === "string" && category.trim() ? category.trim() : undefined,
+    q: parsedQ,
     page: parsedPage,
     pageSize: parsedPageSize,
   };

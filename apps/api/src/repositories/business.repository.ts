@@ -52,12 +52,19 @@ export function findRankedBusinesses(
   categorySlug: string | undefined,
   skip: number,
   take: number,
+  q: string | undefined,
 ): Promise<[RankedBusinessRow[], number]> {
   const where: Prisma.BusinessWhereInput = {
     cityCategory: availableWhere(
       citySlug ? { slug: citySlug } : {},
       categorySlug ? { slug: categorySlug } : {},
     ),
+    ...(q && {
+      OR: [
+        { name: { contains: q, mode: "insensitive" } },
+        { description: { contains: q, mode: "insensitive" } },
+      ],
+    }),
   };
 
   return prisma.$transaction([
