@@ -40,7 +40,7 @@ const toE164 = (phone: string) => `+91${phone}`;
 // saved before sending, so failed sends still count toward the limits.
 export async function sendOtp({ phone, purpose }: SendOtpInput): Promise<SendOtpResponse> {
   const latest = await findLatestOtpCode(phone, purpose);
-  if (latest) {
+  if (latest && !env.OTP_CONSOLE_MODE) {
     const wait = secondsUntil(new Date(latest.createdAt.getTime() + RESEND_COOLDOWN_SECONDS * 1000));
     if (wait > 0) {
       throw new TooManyRequestsError(`Please wait ${wait}s before requesting another code`, ERROR_CODES.OTP_RESEND_TOO_SOON);
