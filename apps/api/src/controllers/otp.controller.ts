@@ -1,35 +1,18 @@
 import type { Request, Response } from "express";
-import { sendOtpSchema, verifyOtpSchema } from "@repo/shared";
-import { ERROR_CODES } from "../errors/error.codes.js";
-import { ValidationError } from "../errors/validation.error.js";
+import { sendSuccess } from "../lib/response.js";
 import { sendOtp, verifyOtp } from "../services/otp.service.js";
+import { validateSendOtp, validateVerifyOtp } from "../validators/otp.validator.js";
 
 // POST /otp/send — texts a fresh code to the phone for the given purpose.
 export async function postSendOtp(req: Request, res: Response) {
-  const parsed = sendOtpSchema.safeParse(req.body);
-
-  if (!parsed.success) {
-    throw new ValidationError(
-      "Invalid OTP request",
-      ERROR_CODES.VALIDATION_ERROR,
-      parsed.error.issues.map((issue) => ({ field: issue.path.join("."), message: issue.message })),
-    );
-  }
-
-  res.json(await sendOtp(parsed.data));
+  const input = validateSendOtp(req.body);
+  const result = await sendOtp(input);
+  sendSuccess(res, { message: "OTP sent", data: result });
 }
 
 // POST /otp/verify — checks the code and returns a single-use verification token.
 export async function postVerifyOtp(req: Request, res: Response) {
-  const parsed = verifyOtpSchema.safeParse(req.body);
-
-  if (!parsed.success) {
-    throw new ValidationError(
-      "Invalid OTP",
-      ERROR_CODES.VALIDATION_ERROR,
-      parsed.error.issues.map((issue) => ({ field: issue.path.join("."), message: issue.message })),
-    );
-  }
-
-  res.json(await verifyOtp(parsed.data));
+  const input = validateVerifyOtp(req.body);
+  const result = await verifyOtp(input);
+  sendSuccess(res, { message: "OTP verified", data: result });
 }

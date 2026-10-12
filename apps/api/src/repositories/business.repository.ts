@@ -2,9 +2,35 @@ import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { availableWhere } from "./city-category.repository.js";
 
+type InsertedBusiness = {
+  id: number;
+  name: string;
+  addressLine: string;
+  locality: string;
+  pincode: string;
+  phone: string;
+  website: string | null;
+  description: string | null;
+  createdAt: Date;
+};
+
+export type RankedBusinessRow = {
+  id: number;
+  name: string;
+  description: string | null;
+  locality: string;
+  phone: string;
+  cityCategory: {
+    city: { slug: string; name: string };
+    category: { slug: string; name: string };
+  };
+};
+
 // Inserts a Business. The caller must already have checked the City Category is available;
 // the composite FK only guarantees the pair exists.
-export function insertBusiness(data: Prisma.BusinessUncheckedCreateInput) {
+export function insertBusiness(
+  data: Prisma.BusinessUncheckedCreateInput,
+): Promise<InsertedBusiness> {
   return prisma.business.create({
     data,
     select: {
@@ -21,17 +47,17 @@ export function insertBusiness(data: Prisma.BusinessUncheckedCreateInput) {
   });
 }
 
-// One page of the Businesses in available City Categories, optionally narrowed to one City and/or
-// Category by slug, in Ranking order, plus how many match in total. Until Positions exist the
-// order is first listed first (id breaks ties between rows created in the same instant).
 export function findRankedBusinesses(
   citySlug: string | undefined,
   categorySlug: string | undefined,
   skip: number,
   take: number,
-) {
+): Promise<[RankedBusinessRow[], number]> {
   const where: Prisma.BusinessWhereInput = {
-    cityCategory: availableWhere(citySlug ? { slug: citySlug } : {}, categorySlug ? { slug: categorySlug } : {}),
+    cityCategory: availableWhere(
+      citySlug ? { slug: citySlug } : {},
+      categorySlug ? { slug: categorySlug } : {},
+    ),
   };
 
   return prisma.$transaction([

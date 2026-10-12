@@ -15,6 +15,19 @@ export type ApiErrorResponse = {
   error: { code: string; details: ErrorDetail[] };
 };
 
+export type Pagination = {
+  page: number;
+  pageSize: number;
+  total: number;
+};
+
+export type ApiSuccessResponse<T> = {
+  success: true;
+  message: string;
+  data: T;
+  pagination?: Pagination;
+};
+
 export { CATEGORIES, isCategorySlug, type CategorySlug } from "./categories";
 export { CITIES, isCitySlug, type CitySlug } from "./cities";
 export type { CatalogueCategory, CatalogueCity, CatalogueResponse } from "./catalogue";

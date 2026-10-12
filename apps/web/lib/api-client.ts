@@ -1,11 +1,13 @@
 import { env } from "@repo/env/web";
 import type {
   ApiErrorResponse,
+  ApiSuccessResponse,
   BusinessRankingResponse,
   BusinessResponse,
   CatalogueResponse,
   CreateBusinessRequest,
   ErrorDetail,
+  RankedBusiness,
   SendOtpInput,
   SendOtpResponse,
   VerifyOtpInput,
@@ -20,7 +22,8 @@ export type ApiResult<T> = { ok: true; data: T } | { ok: false; message: string;
 export async function getCatalogue(): Promise<CatalogueResponse> {
   const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/catalogue`, { next: { revalidate: 300 } });
   if (!res.ok) throw new Error(`GET /catalogue failed with status ${res.status}`);
-  return (await res.json()) as CatalogueResponse;
+  const json = (await res.json()) as ApiSuccessResponse<CatalogueResponse>;
+  return json.data;
 }
 
 // GET /businesses: one page of the Ranking for a City and/or Category, for Server Components
@@ -36,7 +39,13 @@ export async function getRanking(
   if (category) query.set("category", category);
   const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/businesses?${query}`, { next: { revalidate: 60 } });
   if (!res.ok) throw new Error(`GET /businesses failed with status ${res.status}`);
-  return (await res.json()) as BusinessRankingResponse;
+  const json = (await res.json()) as ApiSuccessResponse<{ businesses: RankedBusiness[] }>;
+  return {
+    businesses: json.data.businesses,
+    page: json.pagination!.page,
+    pageSize: json.pagination!.pageSize,
+    total: json.pagination!.total,
+  };
 }
 
 // POSTs `body` as JSON to `path`. Never throws: a network failure or an error response comes
@@ -48,8 +57,10 @@ async function post<T>(path: string, body: unknown): Promise<ApiResult<T>> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
-    if (res.ok) return { ok: true, data: (await res.json()) as T };
-
+    if (res.ok) {
+      const json = (await res.json()) as ApiSuccessResponse<T>;
+      return { ok: true, data: json.data };
+    }
     const error = (await res.json()) as ApiErrorResponse;
     return { ok: false, message: error.message, details: error.error.details };
   } catch {
@@ -68,7 +79,8 @@ export function verifyOtp(input: VerifyOtpInput): Promise<ApiResult<VerifyOtpRes
 }
 
 // POST /businesses: lists a Business; needs a verification token for its phone.
-export async function postBusiness(input: CreateBusinessRequest): Promise<ApiResult<BusinessResponse>> {
-  const result = await post<{ business: BusinessResponse }>("/businesses", input);
-  return result.ok ? { ok: true, data: result.data.business } : result;
+export function postBusiness(input: CreateBusinessRequest): Promise<ApiResult<BusinessResponse>> {
+  return post<{ business: BusinessResponse }>("/businesses", input).then((result) =>
+    result.ok ? { ok: true, data: result.data.business } : result,
+  );
 }

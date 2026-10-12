@@ -1,6 +1,6 @@
 import { createApp } from "./app.js";
 
-const port = Number(process.env.API_PORT ?? 8080);
+const port = Number(process.env.API_PORT);
 
 const app = createApp();
 
