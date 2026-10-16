@@ -32,6 +32,7 @@ export { CATEGORIES, isCategorySlug, type CategorySlug } from "./categories";
 export { CITIES, isCitySlug, type CitySlug } from "./cities";
 export type { CatalogueCategory, CatalogueCity, CatalogueResponse } from "./catalogue";
 export {
+  businessBasicsSchema,
   createBusinessSchema,
   RANKING_MAX_PAGE_SIZE,
   RANKING_PAGE_SIZE,

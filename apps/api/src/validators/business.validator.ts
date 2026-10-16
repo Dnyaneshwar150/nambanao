@@ -1,5 +1,5 @@
 import type { CreateBusinessInput, ErrorDetail } from "@repo/shared";
-import { RANKING_MAX_PAGE_SIZE, RANKING_PAGE_SIZE } from "@repo/shared";
+import { createBusinessSchema, RANKING_MAX_PAGE_SIZE, RANKING_PAGE_SIZE } from "@repo/shared";
 import { ERROR_CODES } from "../errors/error.codes.js";
 import { ValidationError } from "../errors/validation.error.js";
 
@@ -10,21 +10,6 @@ export type ListBusinessesInput = {
   page: number;
   pageSize: number;
 };
-
-const INDIAN_PHONE_RE = /^[6-9]\d{9}$/;
-const PINCODE_RE = /^\d{6}$/;
-
-function normalizeWebsite(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const url = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  try {
-    const parsed = new URL(url);
-    return /^https?:$/.test(parsed.protocol) ? url : null;
-  } catch {
-    return null;
-  }
-}
 
 // Validates GET /businesses query params, coercing page/pageSize from strings.
 export function validateListBusinesses(query: unknown): ListBusinessesInput {
@@ -74,86 +59,14 @@ export function validateListBusinesses(query: unknown): ListBusinessesInput {
   };
 }
 
-// Validates POST /businesses body.
+// Validates POST /businesses body with the shared schema the web form uses, so both sides agree
+// on what a valid Business is.
 export function validateCreateBusiness(body: unknown): CreateBusinessInput {
-  const {
-    citySlug,
-    categorySlug,
-    name,
-    addressLine,
-    locality,
-    pincode,
-    contactPhone,
-    website,
-    description,
-  } = (body ?? {}) as Record<string, unknown>;
-  const details: ErrorDetail[] = [];
-
-  if (typeof citySlug !== "string" || !citySlug.trim()) {
-    details.push({ field: "citySlug", message: "City is required" });
-  }
-
-  if (typeof categorySlug !== "string" || !categorySlug.trim()) {
-    details.push({ field: "categorySlug", message: "Category is required" });
-  }
-
-  if (typeof name !== "string" || !name.trim()) {
-    details.push({ field: "name", message: "Name is required" });
-  } else if (name.trim().length > 120) {
-    details.push({ field: "name", message: "Name must be at most 120 characters" });
-  }
-
-  if (typeof addressLine !== "string" || !addressLine.trim()) {
-    details.push({ field: "addressLine", message: "Address is required" });
-  } else if (addressLine.trim().length > 300) {
-    details.push({ field: "addressLine", message: "Address must be at most 300 characters" });
-  }
-
-  if (typeof locality !== "string" || !locality.trim()) {
-    details.push({ field: "locality", message: "Locality is required" });
-  } else if (locality.trim().length > 120) {
-    details.push({ field: "locality", message: "Locality must be at most 120 characters" });
-  }
-
-  if (typeof pincode !== "string" || !PINCODE_RE.test(pincode.trim())) {
-    details.push({ field: "pincode", message: "Pincode must be exactly 6 digits" });
-  }
-
-  if (typeof contactPhone !== "string" || !INDIAN_PHONE_RE.test(contactPhone.trim())) {
-    details.push({ field: "contactPhone", message: "Enter a valid 10-digit Indian mobile number without +91" });
-  }
-
-  let normalizedWebsite: string | null = null;
-  if (typeof website !== "string" || !website.trim()) {
-    details.push({ field: "website", message: "Website is required" });
-  } else {
-    normalizedWebsite = normalizeWebsite(website);
-    if (!normalizedWebsite) {
-      details.push({ field: "website", message: "Enter a valid website, e.g. brewbean.in" });
-    }
-  }
-
-  if (description !== undefined && description !== null && description !== "") {
-    if (typeof description !== "string") {
-      details.push({ field: "description", message: "Description must be a string" });
-    } else if (description.length > 2000) {
-      details.push({ field: "description", message: "Description must be at most 2000 characters" });
-    }
-  }
-
-  if (details.length > 0) {
-    throw new ValidationError("Validation failed", ERROR_CODES.VALIDATION_ERROR, details);
-  }
-
-  return {
-    citySlug: (citySlug as string).trim(),
-    categorySlug: (categorySlug as string).trim(),
-    name: (name as string).trim(),
-    addressLine: (addressLine as string).trim(),
-    locality: (locality as string).trim(),
-    pincode: (pincode as string).trim(),
-    contactPhone: (contactPhone as string).trim(),
-    website: normalizedWebsite as string,
-    description: typeof description === "string" && description.trim() ? description.trim() : undefined,
-  };
+  const parsed = createBusinessSchema.safeParse(body ?? {});
+  if (parsed.success) return parsed.data;
+  const details: ErrorDetail[] = parsed.error.issues.map((issue) => ({
+    field: issue.path[0] === undefined ? undefined : String(issue.path[0]),
+    message: issue.message,
+  }));
+  throw new ValidationError("Validation failed", ERROR_CODES.VALIDATION_ERROR, details);
 }

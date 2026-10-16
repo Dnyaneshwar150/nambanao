@@ -1,15 +1,18 @@
 import { z } from "zod";
 import { indianPhoneSchema } from "./phone";
 
-// A public http(s) website. A bare domain ("brewbean.in") gets https:// added, so owners can
-// type it the way they'd say it.
-const websiteSchema = z
-  .string()
-  .trim()
-  .min(1, "Website is required")
-  .max(300)
-  .transform((value) => (/^https?:\/\//i.test(value) ? value : `https://${value}`))
-  .pipe(z.url({ protocol: /^https?$/, hostname: z.regexes.domain, error: "Enter a valid website, e.g. brewbean.in" }));
+// An optional public http(s) website. A bare domain ("brewbean.in") gets https:// added, so
+// owners can type it the way they'd say it; a blank one counts as none.
+const websiteSchema = z.preprocess(
+  (value) => (typeof value === "string" && !value.trim() ? undefined : value),
+  z
+    .string()
+    .trim()
+    .max(300)
+    .transform((value) => (/^https?:\/\//i.test(value) ? value : `https://${value}`))
+    .pipe(z.url({ protocol: /^https?$/, hostname: z.regexes.domain, error: "Enter a valid website, e.g. brewbean.in" }))
+    .optional(),
+);
 
 // The Business fields the listing form collects. The API validates with it and the form reuses
 // it, so both sides agree on what a valid Business is. City and Category are given by slug.
@@ -31,6 +34,10 @@ export const createBusinessSchema = z.object({
     .transform((value) => value || undefined)
     .optional(),
 });
+
+// Step 1 of the Claim dialog: what the Business is and where, asked alongside the Owner
+// Phone before it is proved. The rest of createBusinessSchema is step 2.
+export const businessBasicsSchema = createBusinessSchema.pick({ name: true, citySlug: true, categorySlug: true });
 
 // Body of POST /businesses. The Owner comes from the session, never the body.
 export type CreateBusinessInput = z.infer<typeof createBusinessSchema>;

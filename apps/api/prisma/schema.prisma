@@ -93,7 +93,7 @@ model Business {
   locality     String
   pincode      String
   contactPhone String   @map("contact_phone")
-  // Required for new listings (API-enforced); null only on Businesses listed before it existed.
+  // Optional; null when the Owner gave none.
   website      String?
   description  String?
   createdAt    DateTime @default(now()) @map("created_at")
