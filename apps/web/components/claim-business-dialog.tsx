@@ -7,15 +7,19 @@ import {
   indianPhoneSchema,
   OTP_LENGTH,
   toOwnerPhone,
-  type BusinessResponse,
   type CatalogueResponse,
   type CreateBusinessInput,
 } from "@repo/shared";
-import { ArrowLeft, CheckCircle2, ChevronDown, Lock, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { ArrowLeft, ChevronDown, Lock, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { FormField } from "@/components/form-field";
+import { PhoneInput } from "@/components/phone-input";
+import { ResendCode } from "@/components/resend-code";
 import { postBusiness } from "@/lib/api-client";
-import { authClient } from "@/lib/auth-client";
-import { categoriesIn, findCategory, findCity } from "@/lib/catalogue";
+import { authClient, authErrorOf, RESEND_COOLDOWN_SECONDS } from "@/lib/auth-client";
+import { categoriesIn } from "@/lib/catalogue";
+import { CODE_INPUT, GHOST_BUTTON, INPUT, PRIMARY_BUTTON } from "@/lib/form-styles";
 
 type FormValues = Record<keyof CreateBusinessInput, string>;
 type FieldErrors = Partial<Record<keyof FormValues | "ownerPhone" | "code", string>>;
@@ -23,45 +27,9 @@ type FieldErrors = Partial<Record<keyof FormValues | "ownerPhone" | "code", stri
 // Fields asked in step 1; every other Business field is step 2.
 const BASICS_FIELDS: ReadonlySet<string> = new Set([...Object.keys(businessBasicsSchema.shape), "ownerPhone", "code"]);
 
-// How long "Resend code" waits. Client-side only; the API rate-limits per IP.
-const RESEND_COOLDOWN_SECONDS = 30;
-
-// Awaits a Better Auth client call and returns its error message, or undefined on success.
-async function authErrorOf(call: Promise<{ error: { message?: string } | null }>): Promise<string | undefined> {
-  try {
-    const { error } = await call;
-    return error ? error.message || "Something went wrong. Please try again." : undefined;
-  } catch {
-    return "Couldn't reach the server. Please try again.";
-  }
-}
-
 // Field errors keyed by field name from a failed Zod parse.
 function issuesToErrors(issues: { path: PropertyKey[]; message: string }[]): FieldErrors {
   return Object.fromEntries(issues.map((i) => [i.path[0], i.message]));
-}
-
-const INPUT =
-  "h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive read-only:bg-muted read-only:text-muted-foreground";
-
-const PRIMARY_BUTTON =
-  "h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-60";
-
-const GHOST_BUTTON =
-  "inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
-
-// One labelled form row with its error message underneath.
-function Field({ label, error, children, optional }: { label: string; error?: string; children: ReactNode; optional?: boolean }) {
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium">
-        {label}
-        {optional && <span className="font-normal text-muted-foreground"> (optional)</span>}
-      </span>
-      {children}
-      {error && <span className="text-xs text-destructive">{error}</span>}
-    </label>
-  );
 }
 
 // A native <select> styled like the inputs, with a chevron.
@@ -74,45 +42,19 @@ function SelectInput({ invalid, ...props }: React.ComponentProps<"select"> & { i
   );
 }
 
-// A 10-digit phone input with a fixed +91 prefix.
-function PhoneInput({ invalid, ...props }: React.ComponentProps<"input"> & { invalid?: boolean }) {
-  return (
-    <div className="relative flex-1">
-      <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-muted-foreground">+91</span>
-      <input {...props} aria-invalid={invalid || undefined} className={`${INPUT} pl-12`} type="tel" inputMode="numeric" maxLength={10} placeholder="9876543210" />
-    </div>
-  );
-}
-
-// "Resend code" link that counts down to `availableAt` (ms timestamp) before it can be pressed.
-function ResendCode({ availableAt, busy, onResend }: { availableAt: number; busy: boolean; onResend: () => void }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (now >= availableAt) return;
-    const timer = setTimeout(() => setNow(Date.now()), 1000);
-    return () => clearTimeout(timer);
-  }, [now, availableAt]);
-
-  const wait = Math.ceil((availableAt - now) / 1000);
-  return wait > 0 ? (
-    <span className="text-sm text-muted-foreground tabular-nums">Resend code in {wait}s</span>
-  ) : (
-    <button type="button" disabled={busy} onClick={onResend} className="text-sm font-semibold text-primary hover:underline disabled:opacity-60">
-      Resend code
-    </button>
-  );
-}
-
-// The "Claim rank" modal, in two steps, saving nothing until the final submit.
+// The listing modal ("Claim your rank" from the claim bar, "List your business" elsewhere), in
+// two steps, saving nothing until the final submit.
 // Step 1 ("basics") asks the Business name, City, Category and the Owner Phone. "Verify" texts an
 // OTP and shows the code input in place; continuing checks the code with Better Auth, which logs
 // the Owner in (signing them up the first time), and moves on. An Owner who already has a session
 // sees their Owner Phone locked and goes straight to step 2.
 // Step 2 ("details") asks the address, Locality, pincode, Contact Phone and the optional website
-// and description, then POSTs the Business with the session cookie. Back keeps every value.
-// `initial` pre-fills what the claim bar already knows (name, City, Category); `bid` is shown for
-// context only, since bidding isn't built yet. The Category dropdown offers the selected City's
-// City Categories; switching City clears a Category the new City doesn't have.
+// and description, then POSTs the Business with the session cookie and lands on My Businesses,
+// where it is at the top. Back keeps every value.
+// `initial` pre-fills what the caller already knows (name, City, Category, and an Owner Phone the
+// login dialog was given); `bid`, from the claim bar, is shown for context only, since bidding
+// isn't built yet. The Category dropdown offers the selected City's City Categories; switching
+// City clears a Category the new City doesn't have.
 export function ClaimBusinessDialog({
   catalogue,
   open,
@@ -123,11 +65,15 @@ export function ClaimBusinessDialog({
   catalogue: CatalogueResponse;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  initial: Pick<FormValues, "name" | "citySlug" | "categorySlug">;
-  bid: string;
+  initial: Partial<Pick<FormValues, "name" | "citySlug" | "categorySlug">> & { ownerPhone?: string };
+  bid?: string;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [values, setValues] = useState<FormValues>(() => ({
-    ...initial,
+    name: initial.name ?? "",
+    citySlug: initial.citySlug ?? "",
+    categorySlug: initial.categorySlug ?? "",
     addressLine: "",
     locality: "",
     pincode: "",
@@ -135,7 +81,7 @@ export function ClaimBusinessDialog({
     website: "",
     description: "",
   }));
-  const [ownerPhone, setOwnerPhone] = useState("");
+  const [ownerPhone, setOwnerPhone] = useState(initial.ownerPhone ?? "");
   // 10-digit Owner Phone of the current session, if any.
   const [loggedInPhone, setLoggedInPhone] = useState<string>();
   // Whether the session check on open has finished. Until then the Owner Phone can't be typed or
@@ -148,7 +94,6 @@ export function ClaimBusinessDialog({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
-  const [created, setCreated] = useState<BusinessResponse>();
   const [step, setStep] = useState<"basics" | "details">("basics");
 
   // On open, pick up an existing session so a logged-in Owner skips the OTP.
@@ -240,9 +185,13 @@ export function ClaimBusinessDialog({
 
     setSubmitting(true);
     const result = await postBusiness(parsed.data);
-    setSubmitting(false);
 
-    if (result.ok) return setCreated(result.data);
+    if (result.ok) {
+      onOpenChange(false);
+      // Already on My Businesses, the same URL would not refetch it, so refresh instead.
+      return pathname === "/my-businesses" ? router.refresh() : router.push("/my-businesses");
+    }
+    setSubmitting(false);
     const fieldErrors: FieldErrors = Object.fromEntries(
       result.details.filter((d) => d.field).map((d) => [d.field, d.message]),
     );
@@ -261,9 +210,6 @@ export function ClaimBusinessDialog({
     if (Object.keys(fieldErrors).some((field) => BASICS_FIELDS.has(field))) setStep("basics");
   }
 
-  const cityName = created && findCity(catalogue, created.citySlug)?.name;
-  const categoryName = created && findCategory(catalogue, created.categorySlug)?.name;
-
   return (
     <Dialog.Root open={open} onOpenChange={(next) => onOpenChange(next)}>
       <Dialog.Portal>
@@ -272,14 +218,13 @@ export function ClaimBusinessDialog({
           <div className="flex items-start justify-between gap-4 border-b border-border px-6 pt-6 pb-4">
             <div>
               <Dialog.Title className="text-xl font-semibold tracking-tight">
-                {created ? "You're listed!" : "Claim your rank"}
+                {bid ? "Claim your rank" : "List your business"}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                {created ? (
-                  "Your Business is saved. Bidding for a Position comes next."
-                ) : (
+                Step {step === "basics" ? 1 : 2} of 2
+                {bid && (
                   <>
-                    Step {step === "basics" ? 1 : 2} of 2 · Bid: <span className="font-semibold text-primary">{bid}</span>
+                    {" "}· Bid: <span className="font-semibold text-primary">{bid}</span>
                   </>
                 )}
               </Dialog.Description>
@@ -292,37 +237,28 @@ export function ClaimBusinessDialog({
             </Dialog.Close>
           </div>
 
-          {created ? (
-            <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-              <CheckCircle2 className="size-12 text-live" />
-              <p className="text-lg font-semibold">{created.name}</p>
-              <p className="text-sm text-muted-foreground">
-                {created.locality} · {categoryName} in {cityName}
-              </p>
-              <Dialog.Close className={`mt-4 ${PRIMARY_BUTTON}`}>Done</Dialog.Close>
-            </div>
-          ) : step === "basics" ? (
+          {step === "basics" ? (
             <form onSubmit={onSubmitBasics} noValidate className="flex min-h-0 flex-col">
               <div className="grid gap-4 overflow-y-auto px-6 py-5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <Field label="Business name" error={errors.name}>
+                  <FormField label="Business name" error={errors.name}>
                     <input className={INPUT} value={values.name} onChange={set("name")} aria-invalid={invalid("name")} placeholder="e.g. Brew & Bean" />
-                  </Field>
+                  </FormField>
                 </div>
-                <Field label="City" error={errors.citySlug}>
+                <FormField label="City" error={errors.citySlug}>
                   <SelectInput value={values.citySlug} onChange={onCityChange} invalid={invalid("citySlug")}>
                     <option value="" disabled>Choose a city</option>
                     {catalogue.cities.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </SelectInput>
-                </Field>
-                <Field label="Category" error={errors.categorySlug}>
+                </FormField>
+                <FormField label="Category" error={errors.categorySlug}>
                   <SelectInput value={values.categorySlug} onChange={set("categorySlug")} invalid={invalid("categorySlug")}>
                     <option value="" disabled>Choose a category</option>
                     {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </SelectInput>
-                </Field>
+                </FormField>
                 <div className="sm:col-span-2">
-                  <Field label="Your mobile (for login)" error={errors.ownerPhone}>
+                  <FormField label="Your mobile (for login)" error={errors.ownerPhone}>
                     <div className="flex gap-2">
                       <PhoneInput
                         value={ownerPhone}
@@ -347,11 +283,11 @@ export function ClaimBusinessDialog({
                         <Lock className="size-3.5" /> Verified · logged in
                       </span>
                     )}
-                  </Field>
+                  </FormField>
                 </div>
                 {codeSent && (
                   <div className="flex flex-col gap-2 sm:col-span-2">
-                    <Field label={`Code texted to +91 ${codeSentTo}`} error={errors.code}>
+                    <FormField label={`Code texted to +91 ${codeSentTo}`} error={errors.code}>
                       <input
                         value={code}
                         onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH))}
@@ -361,9 +297,9 @@ export function ClaimBusinessDialog({
                         autoFocus
                         maxLength={OTP_LENGTH}
                         placeholder={"•".repeat(OTP_LENGTH)}
-                        className={`${INPUT} max-w-48 text-center text-lg font-semibold tracking-[0.4em] tabular-nums`}
+                        className={`${INPUT} ${CODE_INPUT}`}
                       />
-                    </Field>
+                    </FormField>
                     <ResendCode availableAt={resendAt} busy={submitting} onResend={() => requestCode(codeSentTo!)} />
                   </div>
                 )}
@@ -380,30 +316,30 @@ export function ClaimBusinessDialog({
             <form onSubmit={onSubmitDetails} noValidate className="flex min-h-0 flex-col">
               <div className="grid gap-4 overflow-y-auto px-6 py-5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
-                  <Field label="Address" error={errors.addressLine}>
+                  <FormField label="Address" error={errors.addressLine}>
                     <input className={INPUT} value={values.addressLine} onChange={set("addressLine")} aria-invalid={invalid("addressLine")} placeholder="Shop no., building, street" autoFocus />
-                  </Field>
+                  </FormField>
                 </div>
-                <Field label="Locality" error={errors.locality}>
+                <FormField label="Locality" error={errors.locality}>
                   <input className={INPUT} value={values.locality} onChange={set("locality")} aria-invalid={invalid("locality")} placeholder="e.g. Koregaon Park" />
-                </Field>
-                <Field label="Pincode" error={errors.pincode}>
+                </FormField>
+                <FormField label="Pincode" error={errors.pincode}>
                   <input className={INPUT} value={values.pincode} onChange={set("pincode")} aria-invalid={invalid("pincode")} inputMode="numeric" maxLength={6} placeholder="411001" />
-                </Field>
+                </FormField>
                 <div className="sm:col-span-2">
-                  <Field label="Contact phone (for customers)" error={errors.contactPhone}>
+                  <FormField label="Contact phone (for customers)" error={errors.contactPhone}>
                     <PhoneInput value={values.contactPhone} onChange={set("contactPhone")} invalid={invalid("contactPhone")} />
-                  </Field>
+                  </FormField>
                 </div>
                 <div className="sm:col-span-2">
-                  <Field label="Website" error={errors.website} optional>
+                  <FormField label="Website" error={errors.website} optional>
                     <input className={INPUT} value={values.website} onChange={set("website")} aria-invalid={invalid("website")} type="url" inputMode="url" autoComplete="url" placeholder="brewbean.in" />
-                  </Field>
+                  </FormField>
                 </div>
                 <div className="sm:col-span-2">
-                  <Field label="Description" error={errors.description} optional>
+                  <FormField label="Description" error={errors.description} optional>
                     <textarea className={`${INPUT} h-24 resize-none py-2.5`} value={values.description} onChange={set("description")} aria-invalid={invalid("description")} placeholder="What makes your Business worth a visit?" />
-                  </Field>
+                  </FormField>
                 </div>
                 {formError && <p className="text-sm text-destructive sm:col-span-2">{formError}</p>}
               </div>
@@ -413,7 +349,7 @@ export function ClaimBusinessDialog({
                   <ArrowLeft className="size-4" /> Back
                 </button>
                 <button type="submit" disabled={submitting} className={PRIMARY_BUTTON}>
-                  {submitting ? "Please wait…" : "Claim rank"}
+                  {submitting ? "Please wait…" : bid ? "Claim rank" : "List business"}
                 </button>
               </div>
             </form>

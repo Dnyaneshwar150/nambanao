@@ -39,7 +39,17 @@ export {
   type AvailableCityCategory,
   type BusinessRankingResponse,
   type BusinessResponse,
+  type BusinessSummary,
   type CreateBusinessInput,
+  type MyBusinessesResponse,
   type RankedBusiness,
 } from "./business";
-export { indianPhoneSchema, OTP_LENGTH, OWNER_PHONE_RE, toOwnerPhone } from "./phone";
+export {
+  indianPhoneSchema,
+  ownerCheckSchema,
+  OTP_LENGTH,
+  OWNER_PHONE_RE,
+  toOwnerPhone,
+  type OwnerCheckInput,
+  type OwnerCheckResponse,
+} from "./phone";

@@ -16,3 +16,12 @@ export const OWNER_PHONE_RE = /^\+91[6-9]\d{9}$/;
 
 // Digits in an OTP. Twilio Verify's default; the web code input uses it too.
 export const OTP_LENGTH = 6;
+
+// Body of POST /owners/check: the 10-digit number typed into the login dialog.
+export const ownerCheckSchema = z.object({ phone: indianPhoneSchema });
+
+export type OwnerCheckInput = z.infer<typeof ownerCheckSchema>;
+
+// POST /owners/check: whether the number is an Owner Phone holding at least one Business, so the
+// login dialog only texts a code to Owners with something to manage.
+export type OwnerCheckResponse = { hasBusinesses: boolean };

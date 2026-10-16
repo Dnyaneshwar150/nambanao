@@ -1,7 +1,7 @@
-import type { RankedBusiness } from "@repo/shared";
+import type { BusinessSummary } from "@repo/shared";
 import { MapPin, Phone } from "lucide-react";
 
-export function SearchResultCard({ business }: { business: RankedBusiness }) {
+export function SearchResultCard({ business }: { business: BusinessSummary }) {
   return (
     <li className='flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-4 sm:gap-4 sm:px-5'>
       <Tile name={business.name} />

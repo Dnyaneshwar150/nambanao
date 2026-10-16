@@ -6,7 +6,10 @@ import type {
   BusinessResponse,
   CatalogueResponse,
   CreateBusinessInput,
+  BusinessSummary,
   ErrorDetail,
+  MyBusinessesResponse,
+  OwnerCheckResponse,
   RankedBusiness,
 } from "@repo/shared";
 
@@ -69,6 +72,20 @@ export async function searchBusinesses(
   };
 }
 
+// Server-side only: the Owner's Businesses, newest first, or null when `cookie` (the incoming
+// request's Cookie header) carries no valid session.
+export async function getMyBusinesses(cookie: string): Promise<BusinessSummary[] | null> {
+  const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/me/businesses`, {
+    headers: { cookie },
+    cache: "no-store",
+  });
+  if (res.status === 401) return null;
+  if (!res.ok)
+    throw new Error(`GET /me/businesses failed with status ${res.status}`);
+  const json = (await res.json()) as ApiSuccessResponse<MyBusinessesResponse>;
+  return json.data.businesses;
+}
+
 // POSTs JSON to the API with the Owner's session cookie.
 async function post<T>(path: string, body: unknown): Promise<ApiResult<T>> {
   try {
@@ -92,6 +109,12 @@ async function post<T>(path: string, body: unknown): Promise<ApiResult<T>> {
       details: [],
     };
   }
+}
+
+// Whether a 10-digit number is an Owner Phone holding at least one Business. Checked before
+// texting a login code.
+export function checkOwner(phone: string): Promise<ApiResult<OwnerCheckResponse>> {
+  return post<OwnerCheckResponse>("/owners/check", { phone });
 }
 
 // Lists a Business for the logged-in Owner; fails with status 401 without a session.

@@ -64,10 +64,8 @@ export type AvailableCityCategory = {
   sortOrder: number;
 };
 
-// One row of GET /businesses: a Business at its place in a Ranking. `rank` is 1-based and set by
-// the API, so the web app renders rows in the order given and never recomputes it.
-export type RankedBusiness = {
-  rank: number;
+// A Business as its public card shows it, in a Ranking, Business Search or My Businesses.
+export type BusinessSummary = {
   id: number;
   name: string;
   description: string | null;
@@ -76,6 +74,13 @@ export type RankedBusiness = {
   city: { slug: string; name: string };
   category: { slug: string; name: string };
 };
+
+// One row of GET /businesses: a Business at its place in a Ranking. `rank` is 1-based and set by
+// the API, so the web app renders rows in the order given and never recomputes it.
+export type RankedBusiness = BusinessSummary & { rank: number };
+
+// GET /me/businesses: the logged-in Owner's Businesses, newest first.
+export type MyBusinessesResponse = { businesses: BusinessSummary[] };
 
 // GET /businesses?city=&category=&page=&pageSize=: one page of a Ranking, top-ranked first. Both
 // filters are optional; `total` counts the whole Ranking so the client can build its pager.

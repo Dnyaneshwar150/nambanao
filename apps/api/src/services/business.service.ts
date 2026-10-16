@@ -1,13 +1,18 @@
 import type {
   BusinessRankingResponse,
   BusinessResponse,
+  BusinessSummary,
   CreateBusinessInput,
 } from "@repo/shared";
+import { toOwnerPhone } from "@repo/shared";
 import { ERROR_CODES } from "../errors/error.codes.js";
 import { ValidationError } from "../errors/validation.error.js";
 import {
+  findBusinessesByOwner,
   findRankedBusinesses,
   insertBusiness,
+  ownerPhoneHasBusinesses,
+  type BusinessSummaryRow,
 } from "../repositories/business.repository.js";
 import {
   findActiveCityBySlug,
@@ -74,12 +79,25 @@ export async function listRankedBusinesses({
     q,
   );
 
-  const businesses = rows.map(({ cityCategory, ...business }, index) => ({
+  const businesses = rows.map((row, index) => ({
     rank: skip + index + 1,
-    ...business,
-    city: cityCategory.city,
-    category: cityCategory.category,
+    ...toSummary(row),
   }));
 
   return { businesses, total, page, pageSize };
+}
+
+// The Businesses the Owner holds, newest first, for My Businesses.
+export async function listOwnerBusinesses(ownerId: string): Promise<BusinessSummary[]> {
+  const rows = await findBusinessesByOwner(ownerId);
+  return rows.map(toSummary);
+}
+
+// Whether a 10-digit number belongs to an Owner holding at least one Business.
+export function ownerHasBusinesses(phone: string): Promise<boolean> {
+  return ownerPhoneHasBusinesses(toOwnerPhone(phone));
+}
+
+function toSummary({ cityCategory, ...business }: BusinessSummaryRow): BusinessSummary {
+  return { ...business, city: cityCategory.city, category: cityCategory.category };
 }

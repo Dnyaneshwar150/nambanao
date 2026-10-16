@@ -11,11 +11,14 @@ import { Button } from "@/components/ui/button";
 import SearchIcon from "@/components/ui/search-icon";
 import type { AnimatedIconHandle } from "@/components/ui/types";
 
+// `children` sits on the left (brand, visitor chip); `ownerMenu` is the last icon on the right.
 export function HeaderTopRow({
   cities,
+  ownerMenu,
   children,
 }: {
   cities: CatalogueCity[];
+  ownerMenu: ReactNode;
   children: ReactNode;
 }) {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -67,6 +70,7 @@ export function HeaderTopRow({
             </span>
           </Button>
           <ThemeToggle />
+          {ownerMenu}
         </div>
       </div>
 
