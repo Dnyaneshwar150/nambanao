@@ -1,9 +1,11 @@
 import type {
   BusinessRankingResponse,
   BusinessResponse,
-  BusinessSummary,
+  BusinessSearchResponse,
+  ClaimFirstResponse,
   CreateBusinessInput,
   MyBusiness,
+  OwnedBusiness,
   UpdateBusinessInput,
 } from "@repo/shared";
 import { toOwnerPhone } from "@repo/shared";
@@ -13,11 +15,15 @@ import { ValidationError } from "../errors/validation.error.js";
 import {
   findBusinessesByOwner,
   findOwnerBusiness,
-  findRankedBusinesses,
+  findPosition,
+  findRankingPage,
+  findRankingSlugs,
+  findSearchPage,
   insertBusiness,
   ownerPhoneHasBusinesses,
   updateOwnerBusiness,
   type BusinessSummaryRow,
+  type ListingFilter,
 } from "../repositories/business.repository.js";
 import {
   findActiveCityBySlug,
@@ -66,36 +72,47 @@ export async function createBusiness(
   };
 }
 
-// One page of the Ranking for an optional City and Category, top first. Ranks are global, so
-// page 2 of 20 starts at #21.
-export async function listRankedBusinesses({
-  city,
-  category,
-  q,
-  page,
-  pageSize,
-}: ListBusinessesInput): Promise<BusinessRankingResponse> {
-  const skip = (page - 1) * pageSize;
-  const [rows, total] = await findRankedBusinesses(
-    city,
-    category,
-    skip,
-    pageSize,
-    q,
-  );
-
-  const businesses = rows.map((row, index) => ({
-    rank: skip + index + 1,
-    ...toSummary(row),
-  }));
-
-  return { businesses, total, page, pageSize };
+// One page of the Ranking for an optional City and Category, #1 first. Positions continue across
+// pages, so page 2 of 20 starts at #21.
+export async function listRanking(input: ListBusinessesInput): Promise<BusinessRankingResponse> {
+  const filter = toListingFilter(input);
+  const [rows, total] = await findRankingPage(filter);
+  const businesses = rows.map((row, index) => ({ position: filter.skip + index + 1, ...toSummary(row) }));
+  return { businesses, total, page: input.page, pageSize: input.pageSize };
 }
 
-// The Businesses the Owner holds, newest first, for My Businesses.
-export async function listOwnerBusinesses(ownerId: string): Promise<BusinessSummary[]> {
+// One page of Business Search for `q`, optionally within a City and Category. No Positions.
+export async function searchBusinesses(
+  q: string,
+  input: ListBusinessesInput,
+): Promise<BusinessSearchResponse> {
+  const [rows, total] = await findSearchPage(q, toListingFilter(input));
+  return { businesses: rows.map(toSummary), total, page: input.page, pageSize: input.pageSize };
+}
+
+// The repository's filter for one page of a listing.
+function toListingFilter({ city, category, page, pageSize }: ListBusinessesInput): ListingFilter {
+  return { citySlug: city, categorySlug: category, skip: (page - 1) * pageSize, take: pageSize };
+}
+
+// The Businesses the Owner holds, newest first, each with its Position, for My Businesses.
+export async function listOwnerBusinesses(ownerId: string): Promise<OwnedBusiness[]> {
   const rows = await findBusinessesByOwner(ownerId);
-  return rows.map(toSummary);
+  return Promise.all(
+    rows.map(async ({ cityId, categoryId, claimedAt, ...row }) => ({
+      ...toSummary(row),
+      position: await findPosition({ id: row.id, cityId, categoryId, claimedAt }),
+    })),
+  );
+}
+
+// Claim #1: puts one of the Owner's Businesses at the top of its Ranking (everyone else there
+// moves down one) and returns that Ranking's City and Category. The payment is pretend and not
+// recorded. 404 like getOwnerBusiness.
+export async function claimFirst(ownerId: string, id: number): Promise<ClaimFirstResponse> {
+  const claimed = await updateOwnerBusiness(ownerId, id, { claimedAt: new Date() });
+  if (!claimed) throw businessNotFound();
+  return findRankingSlugs(id);
 }
 
 // One of the Owner's Businesses for the edit page. 404 when another Owner holds it, so the

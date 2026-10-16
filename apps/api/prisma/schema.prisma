@@ -96,13 +96,16 @@ model Business {
   // Optional; null when the Owner gave none.
   website      String?
   description  String?
+  // When it last claimed #1; null while it holds no Position. A Ranking orders its Position
+  // holders newest claim first.
+  claimedAt    DateTime? @map("claimed_at")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   owner        User         @relation(fields: [ownerId], references: [id])
   cityCategory CityCategory @relation(fields: [cityId, categoryId], references: [cityId, categoryId])
 
-  @@index([cityId, categoryId])
+  @@index([cityId, categoryId, claimedAt])
   @@index([ownerId])
   @@map("businesses")
 }

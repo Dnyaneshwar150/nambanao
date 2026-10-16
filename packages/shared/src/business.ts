@@ -91,12 +91,16 @@ export type BusinessSummary = {
   category: { slug: string; name: string };
 };
 
-// One row of GET /businesses: a Business at its place in a Ranking. `rank` is 1-based and set by
-// the API, so the web app renders rows in the order given and never recomputes it.
-export type RankedBusiness = BusinessSummary & { rank: number };
+// One row of a Ranking: a Business at the Position it holds. `position` is 1-based and set by the
+// API, so the web app renders rows in the order given and never recomputes it.
+export type RankedBusiness = BusinessSummary & { position: number };
+
+// One of the logged-in Owner's Businesses on My Businesses, with the Position it holds in its
+// Ranking, or null when it holds none.
+export type OwnedBusiness = BusinessSummary & { position: number | null };
 
 // GET /me/businesses: the logged-in Owner's Businesses, newest first.
-export type MyBusinessesResponse = { businesses: BusinessSummary[] };
+export type MyBusinessesResponse = { businesses: OwnedBusiness[] };
 
 // GET and PATCH /me/businesses/:id: one of the Owner's Businesses with every field, for editing.
 export type MyBusiness = BusinessSummary & {
@@ -107,13 +111,22 @@ export type MyBusiness = BusinessSummary & {
 
 export type MyBusinessResponse = { business: MyBusiness };
 
-// GET /businesses?city=&category=&page=&pageSize=: one page of a Ranking, top-ranked first. Both
-// filters are optional; `total` counts the whole Ranking so the client can build its pager.
+// POST /me/businesses/:id/claim: the City and Category of the Ranking the Business is now #1 in.
+export type ClaimFirstResponse = { citySlug: string; categorySlug: string };
+
+// GET /businesses?city=&category=&page=&pageSize=: one page of a Ranking, #1 first. Only
+// Businesses holding a Position appear. Both filters are optional; `total` counts the whole
+// Ranking so the client can build its pager.
 export type BusinessRankingResponse = {
   businesses: RankedBusiness[];
   total: number;
   page: number;
   pageSize: number;
+};
+
+// GET /businesses?q=: one page of Business Search. Every matching Business, with no Position.
+export type BusinessSearchResponse = Omit<BusinessRankingResponse, "businesses"> & {
+  businesses: BusinessSummary[];
 };
 
 // Rows per Ranking page when the client doesn't ask, and the most it may ask for.

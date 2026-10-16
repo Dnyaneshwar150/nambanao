@@ -11,6 +11,8 @@ type SampleBusiness = {
   pincode: string;
   contactPhone: string;
   description?: string;
+  // Holds no Position, so it shows in Business Search but not in its Ranking.
+  unclaimed?: true;
 };
 
 // Fictional sample Businesses for local development. The two "Brew & Bean" branches share a
@@ -184,6 +186,7 @@ function dummyBusinesses(): SampleBusiness[] {
           locality,
           pincode,
           description: i % 2 === 0 ? description : undefined,
+          ...(i === names.length - 1 && { unclaimed: true as const }),
         };
       });
     }),
@@ -203,7 +206,8 @@ const SEED_OWNER = {
 };
 
 // Idempotent: a Business is skipped when one with the same name and Locality already exists
-// in its City Category. Requires cities (and their City Categories) to be seeded first.
+// in its City Category, so ones seeded before claimedAt existed stay unclaimed until the database
+// is reset. Requires cities (and their City Categories) to be seeded first.
 export async function seedBusinesses(prisma: PrismaClient) {
   const all = [...SAMPLE_BUSINESSES, ...dummyBusinesses()];
   const { id: ownerId } = await prisma.user.upsert({
@@ -223,11 +227,14 @@ export async function seedBusinesses(prisma: PrismaClient) {
     (await prisma.business.findMany({ select: { cityId: true, categoryId: true, name: true, locality: true } })).map(key),
   );
 
+  // Claims a minute apart, oldest last, so each Ranking's order is the seed's order.
+  const firstClaim = Date.now();
   const missing = all
-    .map(({ city, category, ...fields }) => ({
+    .map(({ city, category, unclaimed, ...fields }, i) => ({
       ownerId,
       cityId: cityIds.get(city)!,
       categoryId: categoryIds.get(category)!,
+      claimedAt: unclaimed ? null : new Date(firstClaim - i * 60_000),
       ...fields,
     }))
     .filter((business) => !existing.has(key(business)));

@@ -3,7 +3,7 @@ import { MapPin, Phone, Trophy } from "lucide-react";
 import { Fragment } from "react";
 import { RankingPager } from "@/components/ranking-pager";
 
-// Ranks shown as large tinted podium rows; everything below is a compact row.
+// Positions shown as large tinted podium rows; everything below is a compact row.
 const PODIUM = 3;
 
 // Tier boundaries: each closes with a labelled divider ("Top 10") and compact rows above it get
@@ -11,20 +11,20 @@ const PODIUM = 3;
 const TIER_ENDS = [10, 20] as const;
 
 // Compact row styling by tier: #4–10 outlined cards, #11–20 shaded cards, #21+ plain divided rows.
-function tierStyle(rank: number): { row: string; rank: string; tile: string } {
-  if (rank <= TIER_ENDS[0]) {
+function tierStyle(position: number): { row: string; position: string; tile: string } {
+  if (position <= TIER_ENDS[0]) {
     return {
       row: "rounded-2xl border border-primary/25 bg-card",
-      rank: "text-primary",
+      position: "text-primary",
       tile: "bg-primary/10 text-primary",
     };
   }
-  if (rank <= TIER_ENDS[1]) {
-    return { row: "rounded-2xl bg-muted/70", rank: "text-foreground", tile: "bg-card text-foreground" };
+  if (position <= TIER_ENDS[1]) {
+    return { row: "rounded-2xl bg-muted/70", position: "text-foreground", tile: "bg-card text-foreground" };
   }
   return {
     row: "border-b border-border last:border-b-0",
-    rank: "text-muted-foreground",
+    position: "text-muted-foreground",
     tile: "bg-muted text-foreground",
   };
 }
@@ -68,13 +68,13 @@ export function BusinessRanking({
       <ol className="flex flex-col gap-2">
         {businesses.map((business) => (
           <Fragment key={business.id}>
-            {business.rank <= PODIUM ? (
+            {business.position <= PODIUM ? (
               <PodiumRow business={business} showCity={showCity} />
             ) : (
               <CompactRow business={business} showCity={showCity} />
             )}
-            {TIER_ENDS.some((end) => end === business.rank) && business.rank < total && (
-              <TierDivider label={`Top ${business.rank}`} />
+            {TIER_ENDS.some((end) => end === business.position) && business.position < total && (
+              <TierDivider label={`Top ${business.position}`} />
             )}
           </Fragment>
         ))}
@@ -90,10 +90,10 @@ function PodiumRow({ business, showCity }: { business: RankedBusiness; showCity:
   return (
     <li
       className={`flex items-center gap-3 rounded-2xl px-3 py-4 sm:gap-4 sm:px-5 sm:py-5 ${
-        business.rank === 1 ? "bg-primary/15" : "bg-primary/8"
+        business.position === 1 ? "bg-primary/15" : "bg-primary/8"
       }`}
     >
-      <Rank rank={business.rank} className="text-primary sm:text-xl" />
+      <PositionNumber position={business.position} className="text-primary sm:text-xl" />
       <Tile name={business.name} className="size-12 bg-card text-xl text-primary shadow-sm sm:size-16 sm:text-2xl" />
       <div className="min-w-0 flex-1">
         <h3 className="truncate font-semibold sm:text-lg">{business.name}</h3>
@@ -109,10 +109,10 @@ function PodiumRow({ business, showCity }: { business: RankedBusiness; showCity:
 // #4 and below: denser, one-line description (hidden on phones to keep rows short), styled by
 // its tier.
 function CompactRow({ business, showCity }: { business: RankedBusiness; showCity: boolean }) {
-  const tier = tierStyle(business.rank);
+  const tier = tierStyle(business.position);
   return (
     <li className={`flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-5 ${tier.row}`}>
-      <Rank rank={business.rank} className={tier.rank} />
+      <PositionNumber position={business.position} className={tier.position} />
       <Tile name={business.name} className={`size-10 text-base sm:size-12 sm:text-lg ${tier.tile}`} />
       <div className="min-w-0 flex-1">
         <h3 className="truncate font-medium">{business.name}</h3>
@@ -139,10 +139,10 @@ function TierDivider({ label }: { label: string }) {
   );
 }
 
-function Rank({ rank, className }: { rank: number; className: string }) {
+function PositionNumber({ position, className }: { position: number; className: string }) {
   return (
     <span className={`w-10 shrink-0 text-center text-base font-semibold tabular-nums sm:w-12 sm:text-lg ${className}`}>
-      #{rank}
+      #{position}
     </span>
   );
 }

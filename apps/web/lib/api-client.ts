@@ -4,13 +4,15 @@ import type {
   ApiSuccessResponse,
   BusinessRankingResponse,
   BusinessResponse,
+  BusinessSearchResponse,
   CatalogueResponse,
+  ClaimFirstResponse,
   CreateBusinessInput,
-  BusinessSummary,
   ErrorDetail,
   MyBusiness,
   MyBusinessesResponse,
   MyBusinessResponse,
+  OwnedBusiness,
   OwnerCheckResponse,
   RankedBusiness,
   UpdateBusinessInput,
@@ -31,6 +33,9 @@ export async function getCatalogue(): Promise<CatalogueResponse> {
   return json.data;
 }
 
+// Cache tag on every Ranking fetch, expired after a Claim #1 so the claimer sees the new order.
+export const RANKING_TAG = "ranking";
+
 export async function getRanking(
   city: string | undefined,
   category: string | undefined,
@@ -40,7 +45,7 @@ export async function getRanking(
   if (city) query.set("city", city);
   if (category) query.set("category", category);
   const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/businesses?${query}`, {
-    next: { revalidate: 60 },
+    next: { revalidate: 60, tags: [RANKING_TAG] },
   });
   if (!res.ok)
     throw new Error(`GET /businesses failed with status ${res.status}`);
@@ -57,16 +62,16 @@ export async function getRanking(
 
 export async function searchBusinesses(
   q: string,
-): Promise<BusinessRankingResponse> {
+): Promise<BusinessSearchResponse> {
   const query = new URLSearchParams({ q });
   const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/businesses?${query}`, {
     cache: "no-store",
   });
   if (!res.ok)
     throw new Error(`GET /businesses?q= failed with status ${res.status}`);
-  const json = (await res.json()) as ApiSuccessResponse<{
-    businesses: RankedBusiness[];
-  }>;
+  const json = (await res.json()) as ApiSuccessResponse<
+    Pick<BusinessSearchResponse, "businesses">
+  >;
   return {
     businesses: json.data.businesses,
     page: json.pagination?.page ?? 1,
@@ -75,9 +80,9 @@ export async function searchBusinesses(
   };
 }
 
-// Server-side only: the Owner's Businesses, newest first, or null when `cookie` (the incoming
-// request's Cookie header) carries no valid session.
-export async function getMyBusinesses(cookie: string): Promise<BusinessSummary[] | null> {
+// Server-side only: the Owner's Businesses, newest first, each with its Position, or null when
+// `cookie` (the incoming request's Cookie header) carries no valid session.
+export async function getMyBusinesses(cookie: string): Promise<OwnedBusiness[] | null> {
   const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/me/businesses`, {
     headers: { cookie },
     cache: "no-store",
@@ -107,12 +112,18 @@ export async function getMyBusiness(
   return json.data.business;
 }
 
-// Sends JSON to the API with the Owner's session cookie.
-async function send<T>(method: "POST" | "PATCH", path: string, body: unknown): Promise<ApiResult<T>> {
+// Sends JSON to the API with the Owner's session cookie: the browser's own, or on the server the
+// incoming request's Cookie header passed as `cookie`.
+async function send<T>(
+  method: "POST" | "PATCH",
+  path: string,
+  body: unknown,
+  cookie?: string,
+): Promise<ApiResult<T>> {
   try {
     const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}${path}`, {
       method,
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...(cookie !== undefined && { cookie }) },
       credentials: "include",
       body: JSON.stringify(body),
     });
@@ -156,4 +167,11 @@ export function patchMyBusiness(
   return send<MyBusinessResponse>("PATCH", `/me/businesses/${id}`, input).then(
     (result) => (result.ok ? { ok: true, data: result.data.business } : result),
   );
+}
+
+// Server-side only (via the claimFirst Server Action): Claim #1 for one of the Owner's
+// Businesses, forwarding `cookie`. Fails with status 401 without a session and 404 when the Owner
+// doesn't hold it.
+export function postClaimFirst(cookie: string, id: number): Promise<ApiResult<ClaimFirstResponse>> {
+  return send<ClaimFirstResponse>("POST", `/me/businesses/${id}/claim`, {}, cookie);
 }

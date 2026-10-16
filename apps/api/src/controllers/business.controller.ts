@@ -1,13 +1,16 @@
 import type { Request, Response } from "express";
 import { sendSuccess } from "../lib/response.js";
-import { createBusiness, listRankedBusinesses } from "../services/business.service.js";
+import { createBusiness, listRanking, searchBusinesses } from "../services/business.service.js";
 import { validateCreateBusiness, validateListBusinesses } from "../validators/business.validator.js";
 
 // GET /businesses?city=&category=&page=&pageSize= — one page of the Ranking for an optional
-// City and Category.
+// City and Category (Position holders only, each with its Position). With `q` it's a page of
+// Business Search instead: every matching Business, with no Position.
 export async function getBusinesses(req: Request, res: Response) {
   const input = validateListBusinesses(req.query);
-  const { businesses, total, page, pageSize } = await listRankedBusinesses(input);
+  const { businesses, total, page, pageSize } = input.q
+    ? await searchBusinesses(input.q, input)
+    : await listRanking(input);
   sendSuccess(res, {
     message: "Businesses fetched",
     data: { businesses },

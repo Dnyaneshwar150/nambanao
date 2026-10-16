@@ -3,8 +3,17 @@ import { ChevronRight, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
 
 // A Business's public card. With `href` the whole card links there (the name's link is stretched
-// over it, the phone link sits above), as My Businesses uses to open the edit page.
-export function SearchResultCard({ business, href }: { business: BusinessSummary; href?: string }) {
+// over it, the phone link sits above), as My Businesses uses to open the edit page. `children`
+// render under the details and above the stretched link, e.g. My Businesses' Position and claim.
+export function SearchResultCard({
+  business,
+  href,
+  children,
+}: {
+  business: BusinessSummary;
+  href?: string;
+  children?: React.ReactNode;
+}) {
   return (
     <li className='relative flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-4 transition-colors has-[a[data-card-link]:hover]:border-primary/50 sm:gap-4 sm:px-5'>
       <Tile name={business.name} />
@@ -45,6 +54,7 @@ export function SearchResultCard({ business, href }: { business: BusinessSummary
             {business.contactPhone}
           </a>
         </p>
+        {children && <div className='relative mt-3 flex flex-wrap items-center gap-x-3 gap-y-2'>{children}</div>}
       </div>
       {href && <ChevronRight aria-hidden className='size-5 shrink-0 text-muted-foreground' />}
     </li>
