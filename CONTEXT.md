@@ -35,12 +35,22 @@ _Avoid_: City-specific category, local category
 
 **Business**:
 One physical location listed by an owner, in exactly one City and exactly one Category, which
-must be a City Category of that City. A Business's name and Category are fixed once it is
-listed; names need not be unique, even within one Ranking. In Real Estate, a Business is one project (not the builder or agency behind it), so a
+nomust be a City Category of that City. A Business's name, City, Category and address (address
+line, Locality, pincode) are fixed once it is listed, so one listing can't be moved from shop
+to shop; its Owner can change the rest. A Business is never deleted by its Owner. Names need
+not be unique, even within one Ranking. In Real Estate, a Business is one project (not the builder or agency behind it), so a
 builder with four projects lists four Businesses. A Business is live as soon as it is listed,
-with no approval step. It has no page of its own: people only ever see it as a row in its
-Ranking.
+with no approval step.
 _Avoid_: Entity, listing, shop, vendor
+
+**Business Page**:
+A Business's own public page (images, videos and its other details), opened by clicking its card
+in a Ranking or Business Search. Its Owner sees the same page with each section editable.
+_Avoid_: Profile, detail page, listing page
+
+**My Businesses**:
+The page where a logged-in Owner sees the Businesses they hold.
+_Avoid_: My listings, dashboard
 
 **Locality**:
 The neighbourhood within a City where a Business sits (e.g. "Koregaon Park" in Pune). Shown
@@ -49,9 +59,21 @@ chain) can be told apart.
 _Avoid_: Area, location, zone
 
 **Owner**:
-The person who lists and manages Businesses. An Owner can hold many Businesses; each Business
-has exactly one Owner.
-_Avoid_: Vendor, merchant, seller, client
+The person who lists and manages Businesses, identified only by their Owner Phone. An Owner
+can hold many Businesses, or none yet (proving a phone makes someone an Owner even before they
+list); each Business has exactly one Owner, which never changes. Owners are the only people who
+log in.
+_Avoid_: User, account, vendor, merchant, seller, client
+
+**Owner Phone**:
+The mobile number an Owner proved by OTP; it is who the Owner is. It never changes, and every
+Business it lists belongs to that Owner.
+_Avoid_: Verified number, login number, account phone
+
+**Contact Phone**:
+The number shown on a Business for customers to call. Entered on the Business, may differ from
+its Owner Phone (e.g. a shop landline), and needs no OTP.
+_Avoid_: Business phone, form phone
 
 **Category Details**:
 The facts about a Business that only make sense for its Category (e.g. a restaurant's cuisine,
@@ -70,9 +92,15 @@ makes no claim that a higher Business is better. Each Ranking has its own public
 _Avoid_: Listing, results, listing page, search results, best-of
 
 **Position**:
-One numbered place (#1, #2, …) in a Ranking, which a Business holds only by bidding for it. A
+One numbered place (#1, #2, …) in a Ranking, which a Business holds only by paying for it. A
 Position nobody holds is shown as open, inviting a bid.
 _Avoid_: Slot, spot, rank (as a noun for the place)
+
+**Claim #1**:
+An Owner paying to put their Business at #1 in its Ranking. Every Business already holding a
+Position there moves down one; the most recent claim is always on top. Stands in for bidding
+until bidding exists.
+_Avoid_: Boost, promote, top up
 
 **Business Search**:
 A cross-City, cross-Category text query that returns Businesses whose name or description
