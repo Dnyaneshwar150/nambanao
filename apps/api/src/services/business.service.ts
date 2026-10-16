@@ -1,7 +1,7 @@
 import type {
   BusinessRankingResponse,
   BusinessResponse,
-  CreateBusinessRequest,
+  CreateBusinessInput,
 } from "@repo/shared";
 import { ERROR_CODES } from "../errors/error.codes.js";
 import { ValidationError } from "../errors/validation.error.js";
@@ -14,12 +14,13 @@ import {
   findAvailableCityCategory,
 } from "../repositories/city-category.repository.js";
 import type { ListBusinessesInput } from "../validators/business.validator.js";
-import { consumePhoneVerification } from "./otp.service.js";
 
+// Lists a Business owned by `ownerId`, once its City Category is open for listing.
 export async function createBusiness(
-  input: CreateBusinessRequest,
+  ownerId: string,
+  input: CreateBusinessInput,
 ): Promise<BusinessResponse> {
-  const { citySlug, categorySlug, verificationToken, ...fields } = input;
+  const { citySlug, categorySlug, ...fields } = input;
 
   const cityCategory = await findAvailableCityCategory(citySlug, categorySlug);
   if (!cityCategory) {
@@ -38,16 +39,7 @@ export async function createBusiness(
     );
   }
 
-  await consumePhoneVerification(
-    verificationToken,
-    fields.phone,
-    "business_listing",
-  );
-  const business = await insertBusiness({
-    ...cityCategory,
-    ...fields,
-    phoneVerifiedAt: new Date(),
-  });
+  const business = await insertBusiness({ ...cityCategory, ...fields, ownerId });
 
   return {
     id: business.id,
@@ -57,7 +49,7 @@ export async function createBusiness(
     addressLine: business.addressLine,
     locality: business.locality,
     pincode: business.pincode,
-    phone: business.phone,
+    contactPhone: business.contactPhone,
     website: business.website,
     description: business.description,
     createdAt: business.createdAt.toISOString(),

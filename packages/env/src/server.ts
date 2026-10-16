@@ -5,13 +5,21 @@ import { z } from "zod";
 export const env = createEnv({
   server: {
     DATABASE_URL: z.string().min(1),
-    CORS_ORIGIN: z.url(),
     NODE_ENV: z
       .enum(["development", "production", "test"])
       .default("development"),
-    // Key for HMAC-hashing phone verification tokens at rest. Any long random string; rotating
-    // it invalidates tokens in flight, nothing else.
-    OTP_SECRET: z.string().min(32),
+    // The web app's origin (e.g. http://localhost:3000). CORS allows it with credentials and
+    // Better Auth trusts it.
+    WEB_ORIGIN: z.url(),
+    // Signs Better Auth session cookies. Any random string of 32+ characters; rotating it logs
+    // every Owner out.
+    BETTER_AUTH_SECRET: z.string().min(32),
+    // The API's own public URL (e.g. http://localhost:8080); Better Auth answers under
+    // `${BETTER_AUTH_URL}/api/auth`.
+    BETTER_AUTH_URL: z.url(),
+    // Parent domain the session cookie is shared across (e.g. nambanao.com, so both
+    // nambanao.com and api.nambanao.com get it). Leave unset locally.
+    COOKIE_DOMAIN: z.string().min(1).optional(),
     // When true, OTPs are printed to the console instead of sent via Twilio. Set in development
     // to avoid Twilio costs and trial-account restrictions; set to false (or omit) in production.
     OTP_CONSOLE_MODE: z.coerce.boolean().default(false),

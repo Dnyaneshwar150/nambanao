@@ -59,6 +59,7 @@ Taken from the installed packages in this repo; keep this list in sync when upgr
 | express | 5.2.1 |
 | prisma / @prisma/client | 7.10.0 |
 | @prisma/adapter-pg | 7.10.0 |
+| better-auth | 1.7.10 |
 | pg | 8.23.1 |
 | zod | 4.6.5 |
 | @t3-oss/env-core / env-nextjs | 0.13.11 |

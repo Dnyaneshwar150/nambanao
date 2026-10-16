@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { getProfile, updateProfile } from "../controllers/profile.controller.js";
-import { authMiddleware } from "../middleware/auth.middleware.js";
+import { requireSession } from "../middleware/auth.middleware.js";
 
 export const profileRouter = Router();
 
-profileRouter.use(authMiddleware);
+profileRouter.use(requireSession);
 profileRouter.get("/", getProfile);
 profileRouter.patch("/", updateProfile);

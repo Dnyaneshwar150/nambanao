@@ -15,10 +15,10 @@ export async function getBusinesses(req: Request, res: Response) {
   });
 }
 
-// POST /businesses — validates the body, then lists the Business once its phone
-// verification token checks out.
+// POST /businesses — behind requireSession; lists the Business with the logged-in Owner as its
+// owner.
 export async function postBusiness(req: Request, res: Response) {
   const input = validateCreateBusiness(req.body);
-  const business = await createBusiness(input);
+  const business = await createBusiness(req.ownerId!, input);
   sendSuccess(res, { statusCode: 201, message: "Business listed", data: { business } });
 }

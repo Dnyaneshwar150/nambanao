@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { indianPhoneSchema } from "./otp";
+import { indianPhoneSchema } from "./phone";
 
 // A public http(s) website. A bare domain ("brewbean.in") gets https:// added, so owners can
 // type it the way they'd say it.
@@ -20,8 +20,8 @@ export const createBusinessSchema = z.object({
   addressLine: z.string().trim().min(1, "Address is required").max(300),
   locality: z.string().trim().min(1, "Locality is required").max(120),
   pincode: z.string().trim().regex(/^\d{6}$/, "Pincode must be exactly 6 digits"),
-  // Verified by OTP before the Business is created; see createBusinessRequestSchema.
-  phone: indianPhoneSchema,
+  // The number customers call. Needs no OTP and may differ from the Owner Phone.
+  contactPhone: indianPhoneSchema,
   website: websiteSchema,
   // A blank description counts as none, so "no description" is always stored as null.
   description: z
@@ -32,15 +32,8 @@ export const createBusinessSchema = z.object({
     .optional(),
 });
 
+// Body of POST /businesses. The Owner comes from the session, never the body.
 export type CreateBusinessInput = z.infer<typeof createBusinessSchema>;
-
-// Body of POST /businesses: the form's fields plus the token from POST /otp/verify, which must
-// have been issued for this same phone with the "business_listing" purpose.
-export const createBusinessRequestSchema = createBusinessSchema.extend({
-  verificationToken: z.string().trim().min(1, "Verify your phone number first"),
-});
-
-export type CreateBusinessRequest = z.infer<typeof createBusinessRequestSchema>;
 
 // A Business as the API returns it.
 export type BusinessResponse = {
@@ -51,7 +44,7 @@ export type BusinessResponse = {
   addressLine: string;
   locality: string;
   pincode: string;
-  phone: string;
+  contactPhone: string;
   website: string | null;
   description: string | null;
   createdAt: string;
@@ -72,7 +65,7 @@ export type RankedBusiness = {
   name: string;
   description: string | null;
   locality: string;
-  phone: string;
+  contactPhone: string;
   city: { slug: string; name: string };
   category: { slug: string; name: string };
 };

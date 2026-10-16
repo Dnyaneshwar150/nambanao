@@ -5,18 +5,15 @@ import type {
   BusinessRankingResponse,
   BusinessResponse,
   CatalogueResponse,
-  CreateBusinessRequest,
+  CreateBusinessInput,
   ErrorDetail,
   RankedBusiness,
-  SendOtpInput,
-  SendOtpResponse,
-  VerifyOtpInput,
-  VerifyOtpResponse,
 } from "@repo/shared";
 
+// `status` is the HTTP status of a failed request, or 0 when the server couldn't be reached.
 export type ApiResult<T> =
   | { ok: true; data: T }
-  | { ok: false; message: string; details: ErrorDetail[] };
+  | { ok: false; status: number; message: string; details: ErrorDetail[] };
 
 export async function getCatalogue(): Promise<CatalogueResponse> {
   const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/catalogue`, {
@@ -72,11 +69,13 @@ export async function searchBusinesses(
   };
 }
 
+// POSTs JSON to the API with the Owner's session cookie.
 async function post<T>(path: string, body: unknown): Promise<ApiResult<T>> {
   try {
     const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify(body),
     });
     if (res.ok) {
@@ -84,30 +83,20 @@ async function post<T>(path: string, body: unknown): Promise<ApiResult<T>> {
       return { ok: true, data: json.data };
     }
     const error = (await res.json()) as ApiErrorResponse;
-    return { ok: false, message: error.message, details: error.error.details };
+    return { ok: false, status: res.status, message: error.message, details: error.error.details };
   } catch {
     return {
       ok: false,
+      status: 0,
       message: "Couldn't reach the server. Please try again.",
       details: [],
     };
   }
 }
 
-export function sendOtp(
-  input: SendOtpInput,
-): Promise<ApiResult<SendOtpResponse>> {
-  return post("/otp/send", input);
-}
-
-export function verifyOtp(
-  input: VerifyOtpInput,
-): Promise<ApiResult<VerifyOtpResponse>> {
-  return post("/otp/verify", input);
-}
-
+// Lists a Business for the logged-in Owner; fails with status 401 without a session.
 export function postBusiness(
-  input: CreateBusinessRequest,
+  input: CreateBusinessInput,
 ): Promise<ApiResult<BusinessResponse>> {
   return post<{ business: BusinessResponse }>("/businesses", input).then(
     (result) => (result.ok ? { ok: true, data: result.data.business } : result),

@@ -9,7 +9,7 @@ type SampleBusiness = {
   addressLine: string;
   locality: string;
   pincode: string;
-  phone: string;
+  contactPhone: string;
   description?: string;
 };
 
@@ -23,7 +23,7 @@ const SAMPLE_BUSINESSES: SampleBusiness[] = [
     addressLine: "Lane 6, North Main Road",
     locality: "Koregaon Park",
     pincode: "411001",
-    phone: "9800000001",
+    contactPhone: "9800000001",
     description: "Single-origin coffee and all-day breakfast.",
   },
   {
@@ -33,7 +33,7 @@ const SAMPLE_BUSINESSES: SampleBusiness[] = [
     addressLine: "Shop 4, Baner Road",
     locality: "Baner",
     pincode: "411045",
-    phone: "9800000002",
+    contactPhone: "9800000002",
   },
   {
     city: "pune",
@@ -42,7 +42,7 @@ const SAMPLE_BUSINESSES: SampleBusiness[] = [
     addressLine: "Near Shaniwar Wada, Bajirao Road",
     locality: "Shaniwar Peth",
     pincode: "411030",
-    phone: "9800000003",
+    contactPhone: "9800000003",
   },
   {
     city: "pune",
@@ -51,7 +51,7 @@ const SAMPLE_BUSINESSES: SampleBusiness[] = [
     addressLine: "Survey No. 42, Hinjewadi Phase 1",
     locality: "Hinjewadi",
     pincode: "411057",
-    phone: "9800000004",
+    contactPhone: "9800000004",
     description: "2 and 3 BHK homes near the IT park.",
   },
   {
@@ -61,7 +61,7 @@ const SAMPLE_BUSINESSES: SampleBusiness[] = [
     addressLine: "2nd Floor, Linking Road",
     locality: "Bandra West",
     pincode: "400050",
-    phone: "9800000005",
+    contactPhone: "9800000005",
   },
 ];
 
@@ -168,7 +168,7 @@ const DUMMY_BY_CATEGORY: Record<CategorySlug, { names: string[]; description: st
 
 // Generated filler: every City Category the seed switches on gets one Business per name in
 // its Category, spread across the City's Localities. Phones are unique within one run; they come
-// from list position, so editing these lists renumbers later ones (phone isn't part of the
+// from list position, so editing these lists renumbers later ones (the phone isn't part of the
 // idempotency check, so re-seeding is still safe).
 function dummyBusinesses(): SampleBusiness[] {
   const businesses = CITIES.flatMap(({ slug: city }) =>
@@ -188,13 +188,30 @@ function dummyBusinesses(): SampleBusiness[] {
       });
     }),
   );
-  return businesses.map((business, i) => ({ ...business, phone: String(9810000000 + i) }));
+  return businesses.map((business, i) => ({ ...business, contactPhone: String(9810000000 + i) }));
 }
+
+// The Owner every seeded Business belongs to. Its fields mirror what Better Auth's phone-number
+// plugin creates on sign-up (see src/lib/auth.ts), so logging in as +91 9800000000 in console
+// OTP mode reaches it.
+const SEED_OWNER = {
+  id: "seed-owner",
+  name: "+919800000000",
+  email: "919800000000@owners.nambanao.invalid",
+  phoneNumber: "+919800000000",
+  phoneNumberVerified: true,
+};
 
 // Idempotent: a Business is skipped when one with the same name and Locality already exists
 // in its City Category. Requires cities (and their City Categories) to be seeded first.
 export async function seedBusinesses(prisma: PrismaClient) {
   const all = [...SAMPLE_BUSINESSES, ...dummyBusinesses()];
+  const { id: ownerId } = await prisma.user.upsert({
+    where: { id: SEED_OWNER.id },
+    create: SEED_OWNER,
+    update: {},
+    select: { id: true },
+  });
 
   const cityIds = new Map((await prisma.city.findMany({ select: { slug: true, id: true } })).map((c) => [c.slug, c.id]));
   const categoryIds = new Map(
@@ -207,7 +224,12 @@ export async function seedBusinesses(prisma: PrismaClient) {
   );
 
   const missing = all
-    .map(({ city, category, ...fields }) => ({ cityId: cityIds.get(city)!, categoryId: categoryIds.get(category)!, ...fields }))
+    .map(({ city, category, ...fields }) => ({
+      ownerId,
+      cityId: cityIds.get(city)!,
+      categoryId: categoryIds.get(category)!,
+      ...fields,
+    }))
     .filter((business) => !existing.has(key(business)));
 
   const { count } = await prisma.business.createMany({ data: missing });

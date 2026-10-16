@@ -1,13 +1,24 @@
-import type { NextFunction, Request, Response } from "express";
+import { fromNodeHeaders } from "better-auth/node";
+import { ERROR_CODES } from "../errors/error.codes.js";
+import { UnauthorizedError } from "../errors/unauthorized.error.js";
+import { auth } from "../lib/auth.js";
+import { asyncHandler } from "./async.middleware.js";
 
-export function authMiddleware(req: Request, res: Response, next: NextFunction) {
-  const header = req.headers.authorization;
-
-  if (!header?.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Unauthorized" });
-    return;
+declare global {
+  namespace Express {
+    interface Request {
+      // The logged-in Owner's id. Set by requireSession, so only read it behind that middleware.
+      ownerId?: string;
+    }
   }
-
-  // TODO: verify the token / session (Better Auth) and attach the user to the request
-  next();
 }
+
+// Route middleware for Owner-only endpoints: puts the session's Owner id on `req.ownerId`, or
+// throws UnauthorizedError when there's no valid session cookie.
+export const requireSession = asyncHandler(async (req, _res, next) => {
+  const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
+  if (!session) throw new UnauthorizedError("Log in to continue", ERROR_CODES.UNAUTHORIZED);
+
+  req.ownerId = session.user.id;
+  next();
+});

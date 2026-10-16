@@ -3,18 +3,34 @@
 import { Dialog } from "@base-ui/react/dialog";
 import {
   createBusinessSchema,
+  indianPhoneSchema,
   OTP_LENGTH,
+  toOwnerPhone,
   type BusinessResponse,
   type CatalogueResponse,
   type CreateBusinessInput,
 } from "@repo/shared";
 import { ArrowLeft, CheckCircle2, ChevronDown, ShieldCheck, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { postBusiness, sendOtp, verifyOtp } from "@/lib/api-client";
+import { postBusiness } from "@/lib/api-client";
+import { authClient } from "@/lib/auth-client";
 import { categoriesIn, findCategory, findCity } from "@/lib/catalogue";
 
 type FormValues = Record<keyof CreateBusinessInput, string>;
-type FieldErrors = Partial<Record<keyof CreateBusinessInput, string>>;
+type FieldErrors = Partial<Record<keyof FormValues | "ownerPhone", string>>;
+
+// How long "Resend code" waits. Client-side only; the API rate-limits per IP.
+const RESEND_COOLDOWN_SECONDS = 30;
+
+// Awaits a Better Auth client call and returns its error message, or undefined on success.
+async function authErrorOf(call: Promise<{ error: { message?: string } | null }>): Promise<string | undefined> {
+  try {
+    const { error } = await call;
+    return error ? error.message || "Something went wrong. Please try again." : undefined;
+  } catch {
+    return "Couldn't reach the server. Please try again.";
+  }
+}
 
 const INPUT =
   "h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
@@ -62,10 +78,12 @@ function ResendCode({ availableAt, busy, onResend }: { availableAt: number; busy
   );
 }
 
-// The "Claim rank" modal, in two steps. "details" collects every Business field and validates
-// with the shared schema; continuing texts an OTP to the phone. "otp" takes the code, exchanges
-// it for a verification token and then POSTs the Business with it. The token is kept for the
-// phone it verified, so fixing a server-side form error doesn't need a new code.
+// The "Claim rank" modal, in two steps. "details" collects the Owner Phone and every Business
+// field (including its Contact Phone) and validates with the shared schemas; continuing texts an
+// OTP to the Owner Phone. "otp" verifies the code with Better Auth, which logs the Owner in
+// (signing them up the first time), then POSTs the Business with the session cookie. When the
+// Owner Phone is already logged in, from earlier in the dialog or a previous visit, the OTP step
+// is skipped.
 // `initial` pre-fills what the claim bar already knows (name, City, Category); `bid` is shown for
 // context only, since bidding isn't built yet. The City dropdown offers the catalogue's Cities
 // and the Category dropdown the selected City's available Categories; switching City clears a
@@ -88,10 +106,13 @@ export function ClaimBusinessDialog({
     addressLine: "",
     locality: "",
     pincode: "",
-    phone: "",
+    contactPhone: "",
     website: "",
     description: "",
   }));
+  const [ownerPhone, setOwnerPhone] = useState("");
+  // 10-digit Owner Phone of the current session, if any.
+  const [loggedInPhone, setLoggedInPhone] = useState<string>();
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string>();
   const [submitting, setSubmitting] = useState(false);
@@ -100,12 +121,25 @@ export function ClaimBusinessDialog({
   const [code, setCode] = useState("");
   const [codeError, setCodeError] = useState<string>();
   const [resendAt, setResendAt] = useState(0);
-  const [verified, setVerified] = useState<{ phone: string; token: string }>();
+
+  // On open, pick up an existing session so a logged-in Owner skips the OTP.
+  useEffect(() => {
+    if (!open) return;
+    authClient
+      .getSession()
+      .then(({ data }) => {
+        const phone = data?.user.phoneNumber?.slice(3);
+        setLoggedInPhone(phone);
+        if (phone) setOwnerPhone((current) => current || phone);
+      })
+      .catch(() => {});
+  }, [open]);
 
   const set = (field: keyof FormValues) => (e: { target: { value: string } }) =>
     setValues((v) => ({ ...v, [field]: e.target.value }));
-  const invalid = (field: keyof FormValues) => (errors[field] ? true : undefined);
+  const invalid = (field: keyof FieldErrors) => (errors[field] ? true : undefined);
   const categories = categoriesIn(catalogue, values.citySlug);
+  const verified = loggedInPhone !== undefined && loggedInPhone === ownerPhone;
 
   function onCityChange(e: { target: { value: string } }) {
     const citySlug = e.target.value;
@@ -115,81 +149,83 @@ export function ClaimBusinessDialog({
     });
   }
 
-  // The form values parsed by the shared schema, or undefined after showing field errors.
-  function parseDetails(): CreateBusinessInput | undefined {
+  // The Business fields and Owner Phone parsed by the shared schemas, or undefined after
+  // showing field errors.
+  function parseForm(): { details: CreateBusinessInput; ownerPhone: string } | undefined {
     const parsed = createBusinessSchema.safeParse(values);
-    if (!parsed.success) {
-      setErrors(Object.fromEntries(parsed.error.issues.map((i) => [i.path[0], i.message])));
-      return undefined;
-    }
-    setErrors({});
-    return parsed.data;
+    const owner = indianPhoneSchema.safeParse(ownerPhone);
+    setErrors({
+      ...(parsed.success ? {} : Object.fromEntries(parsed.error.issues.map((i) => [i.path[0], i.message]))),
+      ...(owner.success ? {} : { ownerPhone: owner.error.issues[0]?.message }),
+    });
+    return parsed.success && owner.success ? { details: parsed.data, ownerPhone: owner.data } : undefined;
   }
 
-  // Details step: continue straight to listing if this phone is already verified, otherwise
-  // text a code and move to the OTP step.
+  // Details step: list straight away if this Owner Phone is already logged in, otherwise text a
+  // code and move to the OTP step.
   async function onSubmitDetails(e: React.FormEvent) {
     e.preventDefault();
     setFormError(undefined);
-    const details = parseDetails();
-    if (!details) return;
+    const form = parseForm();
+    if (!form) return;
 
-    if (verified?.phone === details.phone) return createListing(details, verified.token);
-    await requestCode(details.phone);
+    if (loggedInPhone === form.ownerPhone) return createListing(form.details);
+    await requestCode(form.ownerPhone);
   }
 
-  // Texts a code to `phone`. Errors land on the phone field (details step) or under the code
-  // input (OTP step, i.e. a resend).
+  // Texts a code to the Owner Phone `phone`. Errors land on the Owner Phone field (details step)
+  // or under the code input (OTP step, i.e. a resend).
   async function requestCode(phone: string) {
     setSubmitting(true);
-    const result = await sendOtp({ phone, purpose: "business_listing" });
+    const error = await authErrorOf(authClient.phoneNumber.sendOtp({ phoneNumber: toOwnerPhone(phone) }));
     setSubmitting(false);
 
-    if (result.ok) {
+    if (!error) {
       setStep("otp");
       setCode("");
       setCodeError(undefined);
-      setResendAt(Date.now() + result.data.resendInSeconds * 1000);
+      setResendAt(Date.now() + RESEND_COOLDOWN_SECONDS * 1000);
       return;
     }
-    const message = result.details.find((d) => d.field === "phone")?.message ?? result.message;
-    if (step === "otp") setCodeError(message);
-    else setErrors({ phone: message });
+    if (step === "otp") setCodeError(error);
+    else setErrors({ ownerPhone: error });
   }
 
-  // OTP step: verify the code, then list the Business with the token it returns.
+  // OTP step: verify the code, which logs the Owner in, then list the Business.
   async function onSubmitCode(e: React.FormEvent) {
     e.preventDefault();
-    const details = parseDetails();
-    if (!details) return setStep("details");
+    const form = parseForm();
+    if (!form) return setStep("details");
 
     setSubmitting(true);
-    const result = await verifyOtp({ phone: details.phone, purpose: "business_listing", code });
+    const error = await authErrorOf(
+      authClient.phoneNumber.verify({ phoneNumber: toOwnerPhone(form.ownerPhone), code }),
+    );
     setSubmitting(false);
 
-    if (!result.ok) {
-      setCodeError(result.details.find((d) => d.field === "code")?.message ?? result.message);
-      return;
-    }
-    setVerified({ phone: details.phone, token: result.data.verificationToken });
-    await createListing(details, result.data.verificationToken);
+    if (error) return setCodeError(error);
+    setLoggedInPhone(form.ownerPhone);
+    await createListing(form.details);
   }
 
-  // POSTs the Business. Field errors send the owner back to the details step; a rejected token
-  // (field "phone") is dropped so continuing asks for a fresh code.
-  async function createListing(details: CreateBusinessInput, verificationToken: string) {
+  // POSTs the Business as the logged-in Owner. Field errors send the Owner back to the details
+  // step; a 401 (session gone) forgets the login so continuing asks for a fresh code.
+  async function createListing(details: CreateBusinessInput) {
     setSubmitting(true);
-    const result = await postBusiness({ ...details, verificationToken });
+    const result = await postBusiness(details);
     setSubmitting(false);
 
     if (result.ok) {
       setCreated(result.data);
       return;
     }
-    const fieldErrors = Object.fromEntries(
+    const fieldErrors: FieldErrors = Object.fromEntries(
       result.details.filter((d) => d.field).map((d) => [d.field, d.message]),
     );
-    if (fieldErrors.phone) setVerified(undefined);
+    if (result.status === 401) {
+      setLoggedInPhone(undefined);
+      fieldErrors.ownerPhone = "Verify your mobile number again";
+    }
     setErrors(fieldErrors);
     if (Object.keys(fieldErrors).length === 0) setFormError(result.message);
     setStep("details");
@@ -212,7 +248,7 @@ export function ClaimBusinessDialog({
                 {created ? (
                   "Your Business is saved. Bidding for a Position comes next."
                 ) : step === "otp" ? (
-                  <>Enter the {OTP_LENGTH}-digit code we texted to <span className="font-semibold text-foreground">+91 {values.phone}</span></>
+                  <>Enter the {OTP_LENGTH}-digit code we texted to <span className="font-semibold text-foreground">+91 {ownerPhone}</span></>
                 ) : (
                   <>Tell us about your Business. Bid: <span className="font-semibold text-primary">{bid}</span></>
                 )}
@@ -254,7 +290,7 @@ export function ClaimBusinessDialog({
                   className={`${INPUT} h-14 max-w-60 text-center text-2xl font-semibold tracking-[0.5em] tabular-nums`}
                 />
                 {codeError && <p className="text-center text-sm text-destructive">{codeError}</p>}
-                <ResendCode availableAt={resendAt} busy={submitting} onResend={() => requestCode(values.phone)} />
+                <ResendCode availableAt={resendAt} busy={submitting} onResend={() => requestCode(ownerPhone)} />
               </div>
 
               <div className="flex justify-between gap-2 border-t border-border px-6 py-4">
@@ -305,20 +341,28 @@ export function ClaimBusinessDialog({
                 <Field label="Pincode" error={errors.pincode}>
                   <input className={INPUT} value={values.pincode} onChange={set("pincode")} aria-invalid={invalid("pincode")} inputMode="numeric" maxLength={6} placeholder="411001" />
                 </Field>
-                <Field label="Mobile number" error={errors.phone}>
+                <Field label="Your mobile (for login)" error={errors.ownerPhone}>
                   <div className="relative">
                     <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-muted-foreground">+91</span>
-                    <input className={`${INPUT} pl-12`} value={values.phone} onChange={set("phone")} aria-invalid={invalid("phone")} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="9876543210" />
+                    <input className={`${INPUT} pl-12`} value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} aria-invalid={invalid("ownerPhone")} type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={10} placeholder="9876543210" />
                   </div>
-                  {verified?.phone === values.phone && !errors.phone && (
+                  {verified && !errors.ownerPhone && (
                     <span className="inline-flex items-center gap-1 text-xs text-live">
                       <ShieldCheck className="size-3.5" /> Verified
                     </span>
                   )}
                 </Field>
-                <Field label="Website" error={errors.website}>
-                  <input className={INPUT} value={values.website} onChange={set("website")} aria-invalid={invalid("website")} type="url" inputMode="url" autoComplete="url" placeholder="brewbean.in" />
+                <Field label="Contact phone (for customers)" error={errors.contactPhone}>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm text-muted-foreground">+91</span>
+                    <input className={`${INPUT} pl-12`} value={values.contactPhone} onChange={set("contactPhone")} aria-invalid={invalid("contactPhone")} type="tel" inputMode="numeric" maxLength={10} placeholder="9876543210" />
+                  </div>
                 </Field>
+                <div className="sm:col-span-2">
+                  <Field label="Website" error={errors.website}>
+                    <input className={INPUT} value={values.website} onChange={set("website")} aria-invalid={invalid("website")} type="url" inputMode="url" autoComplete="url" placeholder="brewbean.in" />
+                  </Field>
+                </div>
                 <div className="sm:col-span-2">
                   <Field label="Description" error={errors.description} optional>
                     <textarea className={`${INPUT} h-24 resize-none py-2.5`} value={values.description} onChange={set("description")} aria-invalid={invalid("description")} placeholder="What makes your Business worth a visit?" />
@@ -336,7 +380,7 @@ export function ClaimBusinessDialog({
                   disabled={submitting}
                   className="h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-60"
                 >
-                  {submitting ? "Please wait…" : verified?.phone === values.phone ? "Claim rank" : "Send code"}
+                  {submitting ? "Please wait…" : verified ? "Claim rank" : "Send code"}
                 </button>
               </div>
             </form>

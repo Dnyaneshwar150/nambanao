@@ -6,9 +6,10 @@ import { createTwilioVerifyProvider } from "./twilio-verify.otp-provider.js";
 // or never sent), which needs a new code.
 export type OtpCheckResult = "approved" | "wrong" | "expired";
 
-// Anything that can deliver a one-time code to a phone and later check it. The OTP service
-// depends only on this, so swapping providers (MSG91, an in-house generator over plain SMS, …)
-// is one new file implementing it plus the line below. Phones are E.164 (+919876543210).
+// Anything that can deliver a one-time code to a phone and later check it. Better Auth's
+// phone-number plugin (lib/auth.ts) depends only on this, so swapping providers (MSG91, an
+// in-house generator over plain SMS, …) is one new file implementing it plus the line below.
+// Phones are E.164 (+919876543210).
 export type OtpProvider = {
   name: string;
   // Generates a fresh code and texts it to `to`. Throws an AppError when it can't be sent.

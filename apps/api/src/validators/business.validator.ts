@@ -1,4 +1,4 @@
-import type { CreateBusinessRequest, ErrorDetail } from "@repo/shared";
+import type { CreateBusinessInput, ErrorDetail } from "@repo/shared";
 import { RANKING_MAX_PAGE_SIZE, RANKING_PAGE_SIZE } from "@repo/shared";
 import { ERROR_CODES } from "../errors/error.codes.js";
 import { ValidationError } from "../errors/validation.error.js";
@@ -75,7 +75,7 @@ export function validateListBusinesses(query: unknown): ListBusinessesInput {
 }
 
 // Validates POST /businesses body.
-export function validateCreateBusiness(body: unknown): CreateBusinessRequest {
+export function validateCreateBusiness(body: unknown): CreateBusinessInput {
   const {
     citySlug,
     categorySlug,
@@ -83,10 +83,9 @@ export function validateCreateBusiness(body: unknown): CreateBusinessRequest {
     addressLine,
     locality,
     pincode,
-    phone,
+    contactPhone,
     website,
     description,
-    verificationToken,
   } = (body ?? {}) as Record<string, unknown>;
   const details: ErrorDetail[] = [];
 
@@ -120,8 +119,8 @@ export function validateCreateBusiness(body: unknown): CreateBusinessRequest {
     details.push({ field: "pincode", message: "Pincode must be exactly 6 digits" });
   }
 
-  if (typeof phone !== "string" || !INDIAN_PHONE_RE.test(phone.trim())) {
-    details.push({ field: "phone", message: "Enter a valid 10-digit Indian mobile number without +91" });
+  if (typeof contactPhone !== "string" || !INDIAN_PHONE_RE.test(contactPhone.trim())) {
+    details.push({ field: "contactPhone", message: "Enter a valid 10-digit Indian mobile number without +91" });
   }
 
   let normalizedWebsite: string | null = null;
@@ -142,10 +141,6 @@ export function validateCreateBusiness(body: unknown): CreateBusinessRequest {
     }
   }
 
-  if (typeof verificationToken !== "string" || !verificationToken.trim()) {
-    details.push({ field: "verificationToken", message: "Verify your phone number first" });
-  }
-
   if (details.length > 0) {
     throw new ValidationError("Validation failed", ERROR_CODES.VALIDATION_ERROR, details);
   }
@@ -157,9 +152,8 @@ export function validateCreateBusiness(body: unknown): CreateBusinessRequest {
     addressLine: (addressLine as string).trim(),
     locality: (locality as string).trim(),
     pincode: (pincode as string).trim(),
-    phone: (phone as string).trim(),
+    contactPhone: (contactPhone as string).trim(),
     website: normalizedWebsite as string,
     description: typeof description === "string" && description.trim() ? description.trim() : undefined,
-    verificationToken: (verificationToken as string).trim(),
   };
 }

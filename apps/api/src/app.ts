@@ -1,10 +1,12 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
+import { toNodeHandler } from "better-auth/node";
+import { env } from "@repo/env/server";
 import type { HealthResponse } from "@repo/shared";
+import { auth } from "./lib/auth.js";
 import { businessRouter } from "./routes/business.routes.js";
 import { catalogueRouter } from "./routes/catalogue.routes.js";
 import { cityRouter } from "./routes/city.routes.js";
-import { otpRouter } from "./routes/otp.routes.js";
 import { profileRouter } from "./routes/profile.routes.js";
 import { NotFoundError } from "./errors/not-found.error.js";
 import { ERROR_CODES } from "./errors/error.codes.js";
@@ -14,7 +16,9 @@ import { errorHandler } from "./middleware/error.middleware.js";
 export function createApp(): Express {
   const app = express();
 
-  app.use(cors());
+  app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
+  // Better Auth parses its own bodies, so it's mounted before express.json().
+  app.all("/api/auth/*splat", toNodeHandler(auth));
   app.use(express.json());
 
   app.get("/health", (_req: Request, res: Response) => {
@@ -26,7 +30,6 @@ export function createApp(): Express {
   app.use("/catalogue", catalogueRouter);
   app.use("/cities", cityRouter);
   app.use("/businesses", businessRouter);
-  app.use("/otp", otpRouter);
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`, ERROR_CODES.NOT_FOUND));

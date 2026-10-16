@@ -80,49 +80,104 @@ model CityCategory {
 
 // One physical location in exactly one City Category; the composite FK makes any other
 // City/Category pair impossible. Name, City and Category are fixed once listed. Names are not
-// unique, so `locality` tells same-named Businesses apart in a Ranking.
+// unique, so `locality` tells same-named Businesses apart in a Ranking. `ownerId` is the Owner
+// who listed it and never changes; `contactPhone` is the number customers call, which may
+// differ from the Owner Phone.
 model Business {
-  id              Int       @id @default(autoincrement())
-  cityId          Int       @map("city_id")
-  categoryId      Int       @map("category_id")
-  name            String
-  addressLine     String    @map("address_line")
-  locality        String
-  pincode         String
-  phone           String
+  id           Int      @id @default(autoincrement())
+  ownerId      String   @map("owner_id")
+  cityId       Int      @map("city_id")
+  categoryId   Int      @map("category_id")
+  name         String
+  addressLine  String   @map("address_line")
+  locality     String
+  pincode      String
+  contactPhone String   @map("contact_phone")
   // Required for new listings (API-enforced); null only on Businesses listed before it existed.
-  website         String?
-  // When the phone was proven by OTP. Every Business created through the API has it.
-  phoneVerifiedAt DateTime? @map("phone_verified_at")
-  description     String?
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
+  website      String?
+  description  String?
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
 
+  owner        User         @relation(fields: [ownerId], references: [id])
   cityCategory CityCategory @relation(fields: [cityId, categoryId], references: [cityId, categoryId])
 
   @@index([cityId, categoryId])
+  @@index([ownerId])
   @@map("businesses")
 }
 
-// One OTP texted to a phone for a purpose (e.g. "business_listing"). Drives the resend
-// cooldown, hourly send limit and attempt count; only the newest code per phone+purpose is
-// checked. `codeHash` is null when the OTP provider generates and checks the code itself
-// (Twilio Verify). The token issued on success is stored as an HMAC, never in plain text. Rows
-// are short-lived; expired ones can be deleted at any time.
-model OtpCode {
-  id              Int       @id @default(autoincrement())
-  phone           String
-  purpose         String
-  codeHash        String?   @map("code_hash")
-  attempts        Int       @default(0)
-  expiresAt       DateTime  @map("expires_at")
-  verifiedAt      DateTime? @map("verified_at")
-  // Set on successful verification; the flow's own request spends it once.
-  tokenHash       String?   @unique @map("token_hash")
-  tokenExpiresAt  DateTime? @map("token_expires_at")
-  tokenConsumedAt DateTime? @map("token_consumed_at")
-  createdAt       DateTime  @default(now()) @map("created_at")
+// The models below are Better Auth's (see src/lib/auth.ts). Model and field names must match
+// what Better Auth expects; only table and column names are ours.
 
-  @@index([phone, purpose, createdAt])
-  @@map("otp_codes")
+// An Owner. `phoneNumber` is the Owner Phone in E.164 (+919876543210); `email` and `name` are
+// placeholders made from it, since Owners log in by phone only.
+model User {
+  id                  String   @id
+  name                String
+  email               String   @unique
+  emailVerified       Boolean  @default(false) @map("email_verified")
+  image               String?
+  phoneNumber         String?  @unique @map("phone_number")
+  phoneNumberVerified Boolean? @map("phone_number_verified")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  sessions   Session[]
+  accounts   Account[]
+  businesses Business[]
+
+  @@map("users")
+}
+
+// One logged-in device. An Owner can have many at once.
+model Session {
+  id        String   @id
+  userId    String   @map("user_id")
+  token     String   @unique
+  expiresAt DateTime @map("expires_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+// Unused while Owners log in by phone only; Better Auth requires the table.
+model Account {
+  id                    String    @id
+  userId                String    @map("user_id")
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("accounts")
+}
+
+// Short-lived values Better Auth checks later, e.g. the phone-number plugin's pending OTP.
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime @map("expires_at")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@index([identifier])
+  @@map("verifications")
 }

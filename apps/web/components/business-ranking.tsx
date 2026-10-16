@@ -168,11 +168,11 @@ function Meta({ business, showCity }: { business: RankedBusiness; showCity: bool
       </span>
       <span aria-hidden>·</span>
       <a
-        href={`tel:+91${business.phone}`}
+        href={`tel:+91${business.contactPhone}`}
         className="inline-flex items-center gap-1 rounded hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <Phone className="size-3" />
-        {business.phone}
+        {business.contactPhone}
       </a>
     </p>
   );

@@ -8,7 +8,7 @@ type InsertedBusiness = {
   addressLine: string;
   locality: string;
   pincode: string;
-  phone: string;
+  contactPhone: string;
   website: string | null;
   description: string | null;
   createdAt: Date;
@@ -19,7 +19,7 @@ export type RankedBusinessRow = {
   name: string;
   description: string | null;
   locality: string;
-  phone: string;
+  contactPhone: string;
   cityCategory: {
     city: { slug: string; name: string };
     category: { slug: string; name: string };
@@ -39,7 +39,7 @@ export function insertBusiness(
       addressLine: true,
       locality: true,
       pincode: true,
-      phone: true,
+      contactPhone: true,
       website: true,
       description: true,
       createdAt: true,
@@ -78,7 +78,7 @@ export function findRankedBusinesses(
         name: true,
         description: true,
         locality: true,
-        phone: true,
+        contactPhone: true,
         cityCategory: {
           select: {
             city: { select: { slug: true, name: true } },
