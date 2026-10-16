@@ -8,9 +8,12 @@ import type {
   CreateBusinessInput,
   BusinessSummary,
   ErrorDetail,
+  MyBusiness,
   MyBusinessesResponse,
+  MyBusinessResponse,
   OwnerCheckResponse,
   RankedBusiness,
+  UpdateBusinessInput,
 } from "@repo/shared";
 
 // `status` is the HTTP status of a failed request, or 0 when the server couldn't be reached.
@@ -86,11 +89,29 @@ export async function getMyBusinesses(cookie: string): Promise<BusinessSummary[]
   return json.data.businesses;
 }
 
-// POSTs JSON to the API with the Owner's session cookie.
-async function post<T>(path: string, body: unknown): Promise<ApiResult<T>> {
+// Server-side only: one of the Owner's Businesses for the edit page, "unauthorized" when `cookie`
+// carries no valid session, or "not-found" when the Owner doesn't hold it.
+export async function getMyBusiness(
+  cookie: string,
+  id: string,
+): Promise<MyBusiness | "unauthorized" | "not-found"> {
+  const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/me/businesses/${encodeURIComponent(id)}`, {
+    headers: { cookie },
+    cache: "no-store",
+  });
+  if (res.status === 401) return "unauthorized";
+  if (res.status === 404) return "not-found";
+  if (!res.ok)
+    throw new Error(`GET /me/businesses/:id failed with status ${res.status}`);
+  const json = (await res.json()) as ApiSuccessResponse<MyBusinessResponse>;
+  return json.data.business;
+}
+
+// Sends JSON to the API with the Owner's session cookie.
+async function send<T>(method: "POST" | "PATCH", path: string, body: unknown): Promise<ApiResult<T>> {
   try {
     const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}${path}`, {
-      method: "POST",
+      method,
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify(body),
@@ -114,14 +135,25 @@ async function post<T>(path: string, body: unknown): Promise<ApiResult<T>> {
 // Whether a 10-digit number is an Owner Phone holding at least one Business. Checked before
 // texting a login code.
 export function checkOwner(phone: string): Promise<ApiResult<OwnerCheckResponse>> {
-  return post<OwnerCheckResponse>("/owners/check", { phone });
+  return send<OwnerCheckResponse>("POST", "/owners/check", { phone });
 }
 
 // Lists a Business for the logged-in Owner; fails with status 401 without a session.
 export function postBusiness(
   input: CreateBusinessInput,
 ): Promise<ApiResult<BusinessResponse>> {
-  return post<{ business: BusinessResponse }>("/businesses", input).then(
+  return send<{ business: BusinessResponse }>("POST", "/businesses", input).then(
+    (result) => (result.ok ? { ok: true, data: result.data.business } : result),
+  );
+}
+
+// Saves the editable fields of one of the Owner's Businesses; fails with status 401 without a
+// session and 404 when the Owner doesn't hold it.
+export function patchMyBusiness(
+  id: number,
+  input: UpdateBusinessInput,
+): Promise<ApiResult<MyBusiness>> {
+  return send<MyBusinessResponse>("PATCH", `/me/businesses/${id}`, input).then(
     (result) => (result.ok ? { ok: true, data: result.data.business } : result),
   );
 }

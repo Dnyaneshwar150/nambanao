@@ -1,12 +1,27 @@
 import type { BusinessSummary } from "@repo/shared";
-import { MapPin, Phone } from "lucide-react";
+import { ChevronRight, MapPin, Phone } from "lucide-react";
+import Link from "next/link";
 
-export function SearchResultCard({ business }: { business: BusinessSummary }) {
+// A Business's public card. With `href` the whole card links there (the name's link is stretched
+// over it, the phone link sits above), as My Businesses uses to open the edit page.
+export function SearchResultCard({ business, href }: { business: BusinessSummary; href?: string }) {
   return (
-    <li className='flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-4 sm:gap-4 sm:px-5'>
+    <li className='relative flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-4 transition-colors has-[a[data-card-link]:hover]:border-primary/50 sm:gap-4 sm:px-5'>
       <Tile name={business.name} />
       <div className='min-w-0 flex-1'>
-        <h3 className='truncate font-semibold sm:text-lg'>{business.name}</h3>
+        <h3 className='truncate font-semibold sm:text-lg'>
+          {href ? (
+            <Link
+              href={href}
+              data-card-link
+              className='rounded after:absolute after:inset-0 after:rounded-2xl focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/50'
+            >
+              {business.name}
+            </Link>
+          ) : (
+            business.name
+          )}
+        </h3>
         {business.description && (
           <p className='line-clamp-2 text-sm text-muted-foreground'>
             {business.description}
@@ -24,13 +39,14 @@ export function SearchResultCard({ business }: { business: BusinessSummary }) {
           <span aria-hidden>·</span>
           <a
             href={`tel:+91${business.contactPhone}`}
-            className='inline-flex items-center gap-1 rounded hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
+            className='relative inline-flex items-center gap-1 rounded hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
           >
             <Phone className='size-3' />
             {business.contactPhone}
           </a>
         </p>
       </div>
+      {href && <ChevronRight aria-hidden className='size-5 shrink-0 text-muted-foreground' />}
     </li>
   );
 }

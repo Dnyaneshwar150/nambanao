@@ -1,5 +1,12 @@
-import type { CreateBusinessInput, ErrorDetail } from "@repo/shared";
-import { createBusinessSchema, RANKING_MAX_PAGE_SIZE, RANKING_PAGE_SIZE } from "@repo/shared";
+import type { CreateBusinessInput, ErrorDetail, UpdateBusinessInput } from "@repo/shared";
+import {
+  BUSINESS_FIXED_FIELDS,
+  createBusinessSchema,
+  RANKING_MAX_PAGE_SIZE,
+  RANKING_PAGE_SIZE,
+  updateBusinessSchema,
+} from "@repo/shared";
+import { NotFoundError } from "../errors/not-found.error.js";
 import { ERROR_CODES } from "../errors/error.codes.js";
 import { ValidationError } from "../errors/validation.error.js";
 
@@ -69,4 +76,29 @@ export function validateCreateBusiness(body: unknown): CreateBusinessInput {
     message: issue.message,
   }));
   throw new ValidationError("Validation failed", ERROR_CODES.VALIDATION_ERROR, details);
+}
+
+// Validates PATCH /me/businesses/:id body with the shared schema the edit page uses. A fixed field
+// in the body gets its own "can't be changed" error; any other unknown key fails too.
+export function validateUpdateBusiness(body: unknown): UpdateBusinessInput {
+  const parsed = updateBusinessSchema.safeParse(body ?? {});
+  if (parsed.success) return parsed.data;
+  const fixed: readonly string[] = BUSINESS_FIXED_FIELDS;
+  const details: ErrorDetail[] = parsed.error.issues.flatMap((issue) =>
+    issue.code === "unrecognized_keys"
+      ? issue.keys.map((key) => ({
+          field: key,
+          message: fixed.includes(key) ? `${key} can't be changed` : `${key} is not an editable field`,
+        }))
+      : [{ field: issue.path[0] === undefined ? undefined : String(issue.path[0]), message: issue.message }],
+  );
+  throw new ValidationError("Validation failed", ERROR_CODES.VALIDATION_ERROR, details);
+}
+
+// Parses the :id of a /me/businesses/:id route. Anything that isn't a positive integer can't be
+// one of the Owner's Businesses, so it's a 404 like any id they don't hold.
+export function validateBusinessId(id: unknown): number {
+  const n = Number(id);
+  if (typeof id === "string" && /^\d+$/.test(id) && n > 0 && n <= 2_147_483_647) return n;
+  throw new NotFoundError("Business not found", ERROR_CODES.NOT_FOUND);
 }

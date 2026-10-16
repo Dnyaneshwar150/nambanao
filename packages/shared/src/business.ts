@@ -42,6 +42,22 @@ export const businessBasicsSchema = createBusinessSchema.pick({ name: true, city
 // Body of POST /businesses. The Owner comes from the session, never the body.
 export type CreateBusinessInput = z.infer<typeof createBusinessSchema>;
 
+// The Business fields an Owner can change after listing. Every other listing field is fixed.
+const EDITABLE = { contactPhone: true, website: true, description: true } as const;
+
+// Body of PATCH /me/businesses/:id: every editable field, with the listing form's rules. It
+// replaces them all, so a missing website or description clears it. Strict, so a fixed field
+// (or anything else) in the body fails validation instead of being silently dropped.
+export const updateBusinessSchema = createBusinessSchema.pick(EDITABLE).strict();
+
+export type UpdateBusinessInput = z.infer<typeof updateBusinessSchema>;
+
+export const BUSINESS_EDITABLE_FIELDS = Object.keys(EDITABLE) as (keyof UpdateBusinessInput)[];
+export const BUSINESS_FIXED_FIELDS = Object.keys(createBusinessSchema.omit(EDITABLE).shape) as Exclude<
+  keyof CreateBusinessInput,
+  keyof UpdateBusinessInput
+>[];
+
 // A Business as the API returns it.
 export type BusinessResponse = {
   id: number;
@@ -81,6 +97,15 @@ export type RankedBusiness = BusinessSummary & { rank: number };
 
 // GET /me/businesses: the logged-in Owner's Businesses, newest first.
 export type MyBusinessesResponse = { businesses: BusinessSummary[] };
+
+// GET and PATCH /me/businesses/:id: one of the Owner's Businesses with every field, for editing.
+export type MyBusiness = BusinessSummary & {
+  addressLine: string;
+  pincode: string;
+  website: string | null;
+};
+
+export type MyBusinessResponse = { business: MyBusiness };
 
 // GET /businesses?city=&category=&page=&pageSize=: one page of a Ranking, top-ranked first. Both
 // filters are optional; `total` counts the whole Ranking so the client can build its pager.

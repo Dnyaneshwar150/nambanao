@@ -32,17 +32,23 @@ export { CATEGORIES, isCategorySlug, type CategorySlug } from "./categories";
 export { CITIES, isCitySlug, type CitySlug } from "./cities";
 export type { CatalogueCategory, CatalogueCity, CatalogueResponse } from "./catalogue";
 export {
+  BUSINESS_EDITABLE_FIELDS,
+  BUSINESS_FIXED_FIELDS,
   businessBasicsSchema,
   createBusinessSchema,
   RANKING_MAX_PAGE_SIZE,
   RANKING_PAGE_SIZE,
+  updateBusinessSchema,
   type AvailableCityCategory,
   type BusinessRankingResponse,
   type BusinessResponse,
   type BusinessSummary,
   type CreateBusinessInput,
+  type MyBusiness,
   type MyBusinessesResponse,
+  type MyBusinessResponse,
   type RankedBusiness,
+  type UpdateBusinessInput,
 } from "./business";
 export {
   indianPhoneSchema,

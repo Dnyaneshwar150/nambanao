@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { getMyBusinesses } from "../controllers/owner.controller.js";
+import { getMyBusiness, getMyBusinesses, patchMyBusiness } from "../controllers/owner.controller.js";
 import { asyncHandler } from "../middleware/async.middleware.js";
 import { requireSession } from "../middleware/auth.middleware.js";
 
@@ -8,3 +8,5 @@ export const meRouter = Router();
 
 meRouter.use(requireSession);
 meRouter.get("/businesses", asyncHandler(getMyBusinesses));
+meRouter.get("/businesses/:id", asyncHandler(getMyBusiness));
+meRouter.patch("/businesses/:id", asyncHandler(patchMyBusiness));

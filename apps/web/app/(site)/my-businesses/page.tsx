@@ -30,7 +30,7 @@ export default async function MyBusinessesPage() {
       ) : (
         <ol className="mt-6 flex flex-col gap-3">
           {businesses.map((business) => (
-            <SearchResultCard key={business.id} business={business} />
+            <SearchResultCard key={business.id} business={business} href={`/my-businesses/${business.id}`} />
           ))}
         </ol>
       )}

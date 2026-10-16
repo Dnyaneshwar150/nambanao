@@ -1,3 +1,4 @@
+import type { UpdateBusinessInput } from "@repo/shared";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { availableWhere } from "./city-category.repository.js";
@@ -101,6 +102,35 @@ export function findBusinessesByOwner(ownerId: string): Promise<BusinessSummaryR
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     select: summarySelect,
   });
+}
+
+export type OwnerBusinessRow = BusinessSummaryRow & {
+  addressLine: string;
+  pincode: string;
+  website: string | null;
+};
+
+// Every column the edit page shows.
+const ownerBusinessSelect = {
+  ...summarySelect,
+  addressLine: true,
+  pincode: true,
+  website: true,
+} satisfies Prisma.BusinessSelect;
+
+// One Business by id, or null when it doesn't exist or another Owner holds it.
+export function findOwnerBusiness(ownerId: string, id: number): Promise<OwnerBusinessRow | null> {
+  return prisma.business.findFirst({ where: { id, ownerId }, select: ownerBusinessSelect });
+}
+
+// Updates a Business the Owner holds; false when it doesn't exist or another Owner holds it.
+export async function updateOwnerBusiness(
+  ownerId: string,
+  id: number,
+  data: Pick<Prisma.BusinessUpdateInput, keyof UpdateBusinessInput>,
+): Promise<boolean> {
+  const { count } = await prisma.business.updateMany({ where: { id, ownerId }, data });
+  return count > 0;
 }
 
 // Whether the Owner with this Owner Phone (E.164) holds at least one Business. False for a

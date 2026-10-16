@@ -3,15 +3,20 @@ import type {
   BusinessResponse,
   BusinessSummary,
   CreateBusinessInput,
+  MyBusiness,
+  UpdateBusinessInput,
 } from "@repo/shared";
 import { toOwnerPhone } from "@repo/shared";
 import { ERROR_CODES } from "../errors/error.codes.js";
+import { NotFoundError } from "../errors/not-found.error.js";
 import { ValidationError } from "../errors/validation.error.js";
 import {
   findBusinessesByOwner,
+  findOwnerBusiness,
   findRankedBusinesses,
   insertBusiness,
   ownerPhoneHasBusinesses,
+  updateOwnerBusiness,
   type BusinessSummaryRow,
 } from "../repositories/business.repository.js";
 import {
@@ -93,11 +98,41 @@ export async function listOwnerBusinesses(ownerId: string): Promise<BusinessSumm
   return rows.map(toSummary);
 }
 
+// One of the Owner's Businesses for the edit page. 404 when another Owner holds it, so the
+// response doesn't reveal that it exists.
+export async function getOwnerBusiness(ownerId: string, id: number): Promise<MyBusiness> {
+  const row = await findOwnerBusiness(ownerId, id);
+  if (!row) throw businessNotFound();
+  return toSummary(row);
+}
+
+// Replaces the editable fields of one of the Owner's Businesses; a missing website or description
+// is cleared. 404 like getOwnerBusiness.
+export async function editOwnerBusiness(
+  ownerId: string,
+  id: number,
+  { contactPhone, website, description }: UpdateBusinessInput,
+): Promise<MyBusiness> {
+  const updated = await updateOwnerBusiness(ownerId, id, {
+    contactPhone,
+    website: website ?? null,
+    description: description ?? null,
+  });
+  if (!updated) throw businessNotFound();
+  return getOwnerBusiness(ownerId, id);
+}
+
 // Whether a 10-digit number belongs to an Owner holding at least one Business.
 export function ownerHasBusinesses(phone: string): Promise<boolean> {
   return ownerPhoneHasBusinesses(toOwnerPhone(phone));
 }
 
-function toSummary({ cityCategory, ...business }: BusinessSummaryRow): BusinessSummary {
+// Lifts a row's City and Category out of its City Category, the shape the web app reads.
+function toSummary<Row extends BusinessSummaryRow>({ cityCategory, ...business }: Row) {
   return { ...business, city: cityCategory.city, category: cityCategory.category };
+}
+
+// The 404 for a Business that doesn't exist or that another Owner holds; the two look the same.
+function businessNotFound() {
+  return new NotFoundError("Business not found", ERROR_CODES.NOT_FOUND);
 }
