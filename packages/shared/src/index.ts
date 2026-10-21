@@ -66,6 +66,7 @@ export {
   requestPhotoUploadSchema,
   type ConfirmPhotoInput,
   type DeletePhotosInput,
+  type LogoResponse,
   type Photo,
   type PhotoContentType,
   type PhotoResponse,

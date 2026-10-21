@@ -26,7 +26,9 @@ import {
   updateOwnerBusiness,
   type BusinessSummaryRow,
   type ListingFilter,
+  type OwnerBusinessRow,
 } from "../repositories/business.repository.js";
+import { publicUrl } from "../lib/storage.js";
 import {
   findActiveCityBySlug,
   findAvailableCityCategory,
@@ -93,12 +95,12 @@ export async function searchBusinesses(
   return { businesses: rows.map(toSummary), total, page: input.page, pageSize: input.pageSize };
 }
 
-// One Business for its Business Page, with its Gallery. 404 when it doesn't exist or its City
-// Category isn't available.
+// One Business for its Business Page, with its Position and Gallery. 404 when it doesn't exist or
+// its City Category isn't available.
 export async function getPublicBusiness(id: number): Promise<PublicBusiness> {
   const row = await findPublicBusiness(id);
   if (!row) throw businessNotFound();
-  return { ...toSummary(row), photos: await listGallery(id) };
+  return toPublicBusiness(row);
 }
 
 // The repository's filter for one page of a listing.
@@ -126,12 +128,12 @@ export async function claimFirst(ownerId: string, id: number): Promise<ClaimFirs
   return findRankingSlugs(id);
 }
 
-// One of the Owner's Businesses for the edit page, with its Gallery. 404 when another Owner holds
-// it, so the response doesn't reveal that it exists.
+// One of the Owner's Businesses for the Owner view, with its Position and Gallery. 404 when another
+// Owner holds it, so the response doesn't reveal that it exists.
 export async function getOwnerBusiness(ownerId: string, id: number): Promise<MyBusiness> {
   const row = await findOwnerBusiness(ownerId, id);
   if (!row) throw businessNotFound();
-  return { ...toSummary(row), photos: await listGallery(id) };
+  return toPublicBusiness(row);
 }
 
 // Replaces the editable fields of one of the Owner's Businesses; a missing website or description
@@ -155,9 +157,24 @@ export function ownerHasBusinesses(phone: string): Promise<boolean> {
   return ownerPhoneHasBusinesses(toOwnerPhone(phone));
 }
 
-// Lifts a row's City and Category out of its City Category, the shape the web app reads.
-function toSummary<Row extends BusinessSummaryRow>({ cityCategory, ...business }: Row) {
-  return { ...business, city: cityCategory.city, category: cityCategory.category };
+// Lifts a row's City and Category out of its City Category and turns its Logo key into a URL, the
+// shape the web app reads.
+function toSummary<Row extends BusinessSummaryRow>({ cityCategory, logoKey, ...business }: Row) {
+  return {
+    ...business,
+    logoUrl: logoKey ? publicUrl(logoKey) : null,
+    city: cityCategory.city,
+    category: cityCategory.category,
+  };
+}
+
+// A full row as the Business Page and the Owner view read it: with its Position and Gallery.
+async function toPublicBusiness({ cityId, categoryId, claimedAt, ...row }: OwnerBusinessRow): Promise<PublicBusiness> {
+  const [position, photos] = await Promise.all([
+    findPosition({ id: row.id, cityId, categoryId, claimedAt }),
+    listGallery(row.id),
+  ]);
+  return { ...toSummary(row), position, photos };
 }
 
 // The 404 for a Business that doesn't exist, that another Owner holds, or that isn't public; they

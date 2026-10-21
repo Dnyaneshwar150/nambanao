@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { env } from "@repo/env/server";
 import type {
   ConfirmPhotoInput,
   DeletePhotosInput,
@@ -13,7 +12,7 @@ import { ConflictError } from "../errors/conflict.error.js";
 import { ERROR_CODES } from "../errors/error.codes.js";
 import { NotFoundError } from "../errors/not-found.error.js";
 import { ValidationError } from "../errors/validation.error.js";
-import { createUploadPost, deleteObjects, inspectObject } from "../lib/storage.js";
+import { createUploadPost, deleteObjects, inspectObject, publicUrl } from "../lib/storage.js";
 import { ownerHoldsBusiness } from "../repositories/business.repository.js";
 import { countPhotos, deletePhotos, findPhotoByKey, findPhotos, insertPhoto } from "../repositories/photo.repository.js";
 
@@ -47,19 +46,13 @@ export async function confirmPhoto(
 ): Promise<Photo> {
   await assertOwnerHolds(ownerId, businessId);
   if (!key.startsWith(galleryPrefix(businessId)) || key.includes("..")) {
-    throw invalidUpload("This upload doesn't belong to this Business");
+    throw new ValidationError("This upload doesn't belong to this Business", ERROR_CODES.PHOTO_UPLOAD_INVALID);
   }
 
   const existing = await findPhotoByKey(key);
   if (existing) return toPhoto(existing);
 
-  const stored = await inspectObject(key, SIGNATURE_BYTES);
-  if (stored === "missing") throw invalidUpload("The Photo wasn't uploaded. Please try again.");
-  const problem = photoFileProblem({ type: stored.contentType, size: stored.size });
-  if (problem) throw invalidUpload(problem);
-  if (!hasSignature(stored.contentType as PhotoContentType, stored.firstBytes)) {
-    throw invalidUpload("This file isn't really a JPEG, PNG or WebP image");
-  }
+  await assertValidUpload(key, ERROR_CODES.PHOTO_UPLOAD_INVALID);
 
   const photo = await insertPhoto(businessId, key, GALLERY_MAX_PHOTOS);
   if (photo === "full") throw galleryFull();
@@ -81,6 +74,18 @@ export async function removePhotos(
     await deleteObjects(keys);
   } catch (error) {
     console.error("Couldn't delete Photo files from storage", keys, error);
+  }
+}
+
+// Checks the file uploaded at `key` exists, is an allowed type and size, and really starts like
+// that type; otherwise throws a 400 with `code`. Shared by Photos and the Logo.
+export async function assertValidUpload(key: string, code: string): Promise<void> {
+  const stored = await inspectObject(key, SIGNATURE_BYTES);
+  if (stored === "missing") throw new ValidationError("The picture wasn't uploaded. Please try again.", code);
+  const problem = photoFileProblem({ type: stored.contentType, size: stored.size });
+  if (problem) throw new ValidationError(problem, code);
+  if (!hasSignature(stored.contentType as PhotoContentType, stored.firstBytes)) {
+    throw new ValidationError("This file isn't really a JPEG, PNG or WebP image", code);
   }
 }
 
@@ -109,11 +114,11 @@ function galleryPrefix(businessId: number) {
 }
 
 function toPhoto({ id, key }: { id: number; key: string }): Photo {
-  return { id, url: `${env.MEDIA_PUBLIC_URL.replace(/\/+$/, "")}/${key}` };
+  return { id, url: publicUrl(key) };
 }
 
 // 404 when the Business doesn't exist or another Owner holds it, matching the edit page.
-async function assertOwnerHolds(ownerId: string, businessId: number) {
+export async function assertOwnerHolds(ownerId: string, businessId: number) {
   if (!(await ownerHoldsBusiness(ownerId, businessId))) {
     throw new NotFoundError("Business not found", ERROR_CODES.NOT_FOUND);
   }
@@ -121,8 +126,4 @@ async function assertOwnerHolds(ownerId: string, businessId: number) {
 
 function galleryFull() {
   return new ConflictError(`A Gallery holds at most ${GALLERY_MAX_PHOTOS} Photos`, ERROR_CODES.GALLERY_FULL);
-}
-
-function invalidUpload(message: string) {
-  return new ValidationError(message, ERROR_CODES.PHOTO_UPLOAD_INVALID);
 }

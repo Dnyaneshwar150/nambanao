@@ -96,6 +96,9 @@ model Business {
   // Optional; null when the Owner gave none.
   website      String?
   description  String?
+  // S3 object key of its Logo (businesses/{id}/logo/{uuid}.{ext}); null when it has none. A Logo
+  // is not a Photo: it's never part of the Gallery.
+  logoKey      String?  @map("logo_key")
   // When it last claimed #1; null while it holds no Position. A Ranking orders its Position
   // holders newest claim first.
   claimedAt    DateTime? @map("claimed_at")

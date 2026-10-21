@@ -13,8 +13,9 @@ export const PHOTO_CONTENT_TYPES = {
 
 export type PhotoContentType = keyof typeof PHOTO_CONTENT_TYPES;
 
-const TYPE_MESSAGE = "A Photo must be a JPEG, PNG or WebP file";
-const SIZE_MESSAGE = `A Photo must be at most ${PHOTO_MAX_BYTES / 1024 / 1024} MB`;
+// The same rules apply to a Logo, so the messages name neither.
+const TYPE_MESSAGE = "The picture must be a JPEG, PNG or WebP file";
+const SIZE_MESSAGE = `The picture must be at most ${PHOTO_MAX_BYTES / 1024 / 1024} MB`;
 
 export function isPhotoContentType(value: string): value is PhotoContentType {
   return Object.hasOwn(PHOTO_CONTENT_TYPES, value);
@@ -28,8 +29,8 @@ export function photoFileProblem({ type, size }: { type: string; size: number })
   return null;
 }
 
-// Body of POST /me/businesses/:id/photos/upload-url: the type and size of the file about to be
-// uploaded.
+// Body of POST /me/businesses/:id/photos/upload-url (and /logo/upload-url): the type and size of
+// the file about to be uploaded.
 export const requestPhotoUploadSchema = z.object({
   contentType: z.enum(Object.keys(PHOTO_CONTENT_TYPES) as [PhotoContentType, ...PhotoContentType[]], {
     error: TYPE_MESSAGE,
@@ -43,7 +44,8 @@ export type RequestPhotoUploadInput = z.infer<typeof requestPhotoUploadSchema>;
 // only accepts it for exactly `key`, the declared content type and up to 5 MB.
 export type PhotoUploadUrlResponse = { url: string; fields: Record<string, string>; key: string };
 
-// Body of POST /me/businesses/:id/photos: the key an upload URL was issued for, once uploaded.
+// Body of POST /me/businesses/:id/photos (and /logo): the key an upload URL was issued for, once
+// uploaded.
 export const confirmPhotoSchema = z.object({ key: z.string().min(1).max(300) });
 
 export type ConfirmPhotoInput = z.infer<typeof confirmPhotoSchema>;
@@ -59,3 +61,6 @@ export type DeletePhotosInput = z.infer<typeof deletePhotosSchema>;
 export type Photo = { id: number; url: string };
 
 export type PhotoResponse = { photo: Photo };
+
+// POST /me/businesses/:id/logo: the Business's new Logo, at its public CDN URL.
+export type LogoResponse = { logo: { url: string } };

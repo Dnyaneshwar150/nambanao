@@ -10,6 +10,11 @@ const s3 = new S3Client({
 
 const UPLOAD_URL_TTL_SECONDS = 5 * 60;
 
+// The public CDN URL of the object at `key` (a Photo or a Logo).
+export function publicUrl(key: string): string {
+  return `${env.MEDIA_PUBLIC_URL.replace(/\/+$/, "")}/${key}`;
+}
+
 // A presigned POST the browser sends one file to. Its policy pins the exact key and Content-Type
 // and a 1 B to `maxBytes` size range, so S3 itself refuses anything else; it expires in 5 minutes.
 export async function createUploadPost(key: string, contentType: string, maxBytes: number) {

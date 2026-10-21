@@ -11,6 +11,7 @@ import type {
   CreateBusinessInput,
   DeletePhotosInput,
   ErrorDetail,
+  LogoResponse,
   MyBusiness,
   MyBusinessesResponse,
   MyBusinessResponse,
@@ -87,11 +88,15 @@ export async function searchBusinesses(
   };
 }
 
+// Cache tag on every Business Page fetch, expired (with RANKING_TAG) after any Owner change, so
+// cached pages never point at a deleted Logo or Photo.
+export const BUSINESS_TAG = "business";
+
 // One Business for its Business Page, or null when it doesn't exist or isn't public. Cached for a
-// minute like a Ranking, so an Owner's edits show up shortly after.
+// minute like a Ranking.
 export async function getBusiness(id: string): Promise<PublicBusiness | null> {
   const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/businesses/${encodeURIComponent(id)}`, {
-    next: { revalidate: 60 },
+    next: { revalidate: 60, tags: [BUSINESS_TAG] },
   });
   if (res.status === 404) return null;
   if (!res.ok)
@@ -197,16 +202,15 @@ export function postClaimFirst(cookie: string, id: number): Promise<ApiResult<Cl
   return send<ClaimFirstResponse>("POST", `/me/businesses/${id}/claim`, {}, cookie);
 }
 
-// Adds one file to the Gallery of one of the Owner's Businesses: asks the API for a presigned
-// POST, sends the file straight to storage, then has the API check it and make it a Photo. The
-// caller checks the file against the shared limits first. Fails with status 401 without a
-// session, 409 when the Gallery is full, and status 0 when storage can't be reached or refuses it.
-export async function uploadPhoto(businessId: number, file: File): Promise<ApiResult<Photo>> {
-  const upload = await send<PhotoUploadUrlResponse>(
-    "POST",
-    `/me/businesses/${businessId}/photos/upload-url`,
-    { contentType: file.type, size: file.size },
-  );
+// Uploads a picture the way Photos and the Logo both go: asks `path`/upload-url for a presigned
+// POST, sends the file straight to storage, then POSTs the key to `path` for the API to check it.
+// The caller checks the file against the shared limits first. Status 0 when storage can't be
+// reached or refuses it.
+async function uploadPicture<T>(path: string, file: File): Promise<ApiResult<T>> {
+  const upload = await send<PhotoUploadUrlResponse>("POST", `${path}/upload-url`, {
+    contentType: file.type,
+    size: file.size,
+  });
   if (!upload.ok) return upload;
 
   const form = new FormData();
@@ -219,10 +223,26 @@ export async function uploadPhoto(businessId: number, file: File): Promise<ApiRe
     return { ok: false, status: 0, message: "The upload failed. Please try again.", details: [] };
   }
 
-  const confirmed = await send<PhotoResponse>("POST", `/me/businesses/${businessId}/photos`, {
-    key: upload.data.key,
-  } satisfies ConfirmPhotoInput);
-  return confirmed.ok ? { ok: true, data: confirmed.data.photo } : confirmed;
+  return send<T>("POST", path, { key: upload.data.key } satisfies ConfirmPhotoInput);
+}
+
+// Adds one file to the Gallery of one of the Owner's Businesses as a Photo. Fails with status 401
+// without a session, 409 when the Gallery is full, and status 0 when storage fails.
+export async function uploadPhoto(businessId: number, file: File): Promise<ApiResult<Photo>> {
+  const result = await uploadPicture<PhotoResponse>(`/me/businesses/${businessId}/photos`, file);
+  return result.ok ? { ok: true, data: result.data.photo } : result;
+}
+
+// Makes one file the Logo of one of the Owner's Businesses, replacing any previous one; resolves
+// to its URL. Fails with status 401 without a session and status 0 when storage fails.
+export async function uploadLogo(businessId: number, file: File): Promise<ApiResult<string>> {
+  const result = await uploadPicture<LogoResponse>(`/me/businesses/${businessId}/logo`, file);
+  return result.ok ? { ok: true, data: result.data.logo.url } : result;
+}
+
+// Removes the Logo of one of the Owner's Businesses; fails with status 401 without a session.
+export function deleteLogo(businessId: number): Promise<ApiResult<void>> {
+  return send<void>("DELETE", `/me/businesses/${businessId}/logo`, {});
 }
 
 // Removes Photos from the Gallery of one of the Owner's Businesses; fails with status 401 without

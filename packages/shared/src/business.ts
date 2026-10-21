@@ -82,9 +82,11 @@ export type AvailableCityCategory = {
 };
 
 // A Business as its public card shows it, in a Ranking, Business Search or My Businesses.
+// `logoUrl` is its Logo's public URL, or null when it has none (the card shows its first letter).
 export type BusinessSummary = {
   id: number;
   name: string;
+  logoUrl: string | null;
   description: string | null;
   locality: string;
   contactPhone: string;
@@ -103,11 +105,13 @@ export type OwnedBusiness = BusinessSummary & { position: number | null };
 // GET /me/businesses: the logged-in Owner's Businesses, newest first.
 export type MyBusinessesResponse = { businesses: OwnedBusiness[] };
 
-// A Business with every public field and its Gallery oldest first, as its Business Page shows it.
+// A Business with every public field, the Position it holds (null when none) and its Gallery
+// oldest first, as its Business Page shows it.
 export type PublicBusiness = BusinessSummary & {
   addressLine: string;
   pincode: string;
   website: string | null;
+  position: number | null;
   photos: Photo[];
 };
 

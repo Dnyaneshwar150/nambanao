@@ -2,6 +2,7 @@ import type { BusinessRankingResponse, RankedBusiness } from "@repo/shared";
 import { MapPin, Phone, Trophy } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
+import { BusinessLogo } from "@/components/business-logo";
 import { RankingPager } from "@/components/ranking-pager";
 import { businessPath } from "@/lib/listing-routes";
 
@@ -99,7 +100,11 @@ function PodiumRow({ business, showCity }: { business: RankedBusiness; showCity:
       }`}
     >
       <PositionNumber position={business.position} className="text-primary sm:text-xl" />
-      <Tile name={business.name} className="size-12 bg-card text-xl text-primary shadow-sm sm:size-16 sm:text-2xl" />
+      <BusinessLogo
+        name={business.name}
+        logoUrl={business.logoUrl}
+        className="size-12 rounded-xl bg-card text-xl text-primary shadow-sm sm:size-16 sm:rounded-2xl sm:text-2xl"
+      />
       <div className="min-w-0 flex-1">
         <h3 className="truncate font-semibold sm:text-lg">
           <NameLink business={business} />
@@ -120,7 +125,11 @@ function CompactRow({ business, showCity }: { business: RankedBusiness; showCity
   return (
     <li className={`${ROW_LINK} flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-5 ${tier.row}`}>
       <PositionNumber position={business.position} className={tier.position} />
-      <Tile name={business.name} className={`size-10 text-base sm:size-12 sm:text-lg ${tier.tile}`} />
+      <BusinessLogo
+        name={business.name}
+        logoUrl={business.logoUrl}
+        className={`size-10 rounded-xl text-base sm:size-12 sm:rounded-2xl sm:text-lg ${tier.tile}`}
+      />
       <div className="min-w-0 flex-1">
         <h3 className="truncate font-medium">
           <NameLink business={business} />
@@ -166,15 +175,6 @@ function PositionNumber({ position, className }: { position: number; className: 
   return (
     <span className={`w-10 shrink-0 text-center text-base font-semibold tabular-nums sm:w-12 sm:text-lg ${className}`}>
       #{position}
-    </span>
-  );
-}
-
-// Stand-in logo until Businesses have images: the name's first letter on a rounded square.
-function Tile({ name, className }: { name: string; className: string }) {
-  return (
-    <span aria-hidden className={`grid shrink-0 place-items-center rounded-xl font-semibold sm:rounded-2xl ${className}`}>
-      {name.charAt(0).toUpperCase()}
     </span>
   );
 }

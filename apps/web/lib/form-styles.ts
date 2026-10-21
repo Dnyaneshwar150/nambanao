@@ -1,4 +1,13 @@
-// Tailwind classes shared by the Owner dialogs' inputs and buttons.
+// Tailwind classes shared by the Owner dialogs' inputs and buttons, and the Business Page's
+// header buttons.
+
+// The Business Page header's two buttons, in Instagram's Follow / Message spots: primary (Call,
+// Edit Business) and secondary (Website, View public page).
+export const PAGE_BUTTON_PRIMARY =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
+
+export const PAGE_BUTTON_SECONDARY =
+  "inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-muted px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 
 export const INPUT =
   "h-11 w-full rounded-xl border border-input bg-background px-3.5 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive read-only:bg-muted read-only:text-muted-foreground";

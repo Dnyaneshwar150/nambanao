@@ -1,6 +1,7 @@
 import type { BusinessSummary } from "@repo/shared";
 import { ChevronRight, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
+import { BusinessLogo } from "@/components/business-logo";
 
 // A Business's public card. With `href` the whole card links there (the name's link is stretched
 // over it, the phone link sits above): Business Search opens the Business Page, My Businesses the
@@ -17,7 +18,11 @@ export function SearchResultCard({
 }) {
   return (
     <li className='relative flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-4 transition-colors has-[a[data-card-link]:hover]:border-primary/50 sm:gap-4 sm:px-5'>
-      <Tile name={business.name} />
+      <BusinessLogo
+        name={business.name}
+        logoUrl={business.logoUrl}
+        className="size-12 rounded-xl bg-primary/10 text-xl text-primary sm:size-16 sm:rounded-2xl sm:text-2xl"
+      />
       <div className='min-w-0 flex-1'>
         <h3 className='truncate font-semibold sm:text-lg'>
           {href ? (
@@ -59,16 +64,5 @@ export function SearchResultCard({
       </div>
       {href && <ChevronRight aria-hidden className='size-5 shrink-0 text-muted-foreground' />}
     </li>
-  );
-}
-
-function Tile({ name }: { name: string }) {
-  return (
-    <span
-      aria-hidden
-      className='grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-xl font-semibold text-primary sm:size-16 sm:rounded-2xl sm:text-2xl'
-    >
-      {name.charAt(0).toUpperCase()}
-    </span>
   );
 }

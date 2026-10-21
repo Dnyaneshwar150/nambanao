@@ -18,6 +18,7 @@ type InsertedBusiness = {
 export type BusinessSummaryRow = {
   id: number;
   name: string;
+  logoKey: string | null;
   description: string | null;
   locality: string;
   contactPhone: string;
@@ -31,6 +32,7 @@ export type BusinessSummaryRow = {
 const summarySelect = {
   id: true,
   name: true,
+  logoKey: true,
   description: true,
   locality: true,
   contactPhone: true,
@@ -153,18 +155,21 @@ export async function findRankingSlugs(id: number): Promise<ClaimFirstResponse> 
   return { citySlug: cityCategory.city.slug, categorySlug: cityCategory.category.slug };
 }
 
-export type OwnerBusinessRow = BusinessSummaryRow & {
+export type OwnerBusinessRow = OwnedBusinessRow & {
   addressLine: string;
   pincode: string;
   website: string | null;
 };
 
-// Every column the Business Page and the edit page show.
+// Every column the Business Page and the Owner view show, with what findPosition needs.
 const ownerBusinessSelect = {
   ...summarySelect,
   addressLine: true,
   pincode: true,
   website: true,
+  cityId: true,
+  categoryId: true,
+  claimedAt: true,
 } satisfies Prisma.BusinessSelect;
 
 // One Business by id for its Business Page, or null when it doesn't exist or its City Category
@@ -194,6 +199,20 @@ export async function updateOwnerBusiness(
 ): Promise<boolean> {
   const { count } = await prisma.business.updateMany({ where: { id, ownerId }, data });
   return count > 0;
+}
+
+// Sets (or with null, clears) the Logo key of a Business the Owner holds and returns the key it
+// replaces (null when it had no Logo), or "not-found" when it doesn't exist or another Owner
+// holds it.
+export async function replaceLogoKey(
+  ownerId: string,
+  id: number,
+  logoKey: string | null,
+): Promise<{ previous: string | null } | "not-found"> {
+  const current = await prisma.business.findFirst({ where: { id, ownerId }, select: { logoKey: true } });
+  if (!current) return "not-found";
+  await prisma.business.update({ where: { id }, data: { logoKey } });
+  return { previous: current.logoKey };
 }
 
 // Whether the Owner with this Owner Phone (E.164) holds at least one Business. False for a
