@@ -7,13 +7,18 @@ import type {
   BusinessSearchResponse,
   CatalogueResponse,
   ClaimFirstResponse,
+  ConfirmPhotoInput,
   CreateBusinessInput,
+  DeletePhotosInput,
   ErrorDetail,
   MyBusiness,
   MyBusinessesResponse,
   MyBusinessResponse,
   OwnedBusiness,
   OwnerCheckResponse,
+  Photo,
+  PhotoResponse,
+  PhotoUploadUrlResponse,
   RankedBusiness,
   UpdateBusinessInput,
 } from "@repo/shared";
@@ -115,7 +120,7 @@ export async function getMyBusiness(
 // Sends JSON to the API with the Owner's session cookie: the browser's own, or on the server the
 // incoming request's Cookie header passed as `cookie`.
 async function send<T>(
-  method: "POST" | "PATCH",
+  method: "POST" | "PATCH" | "DELETE",
   path: string,
   body: unknown,
   cookie?: string,
@@ -127,6 +132,7 @@ async function send<T>(
       credentials: "include",
       body: JSON.stringify(body),
     });
+    if (res.status === 204) return { ok: true, data: undefined as T };
     if (res.ok) {
       const json = (await res.json()) as ApiSuccessResponse<T>;
       return { ok: true, data: json.data };
@@ -174,4 +180,40 @@ export function patchMyBusiness(
 // doesn't hold it.
 export function postClaimFirst(cookie: string, id: number): Promise<ApiResult<ClaimFirstResponse>> {
   return send<ClaimFirstResponse>("POST", `/me/businesses/${id}/claim`, {}, cookie);
+}
+
+// Adds one file to the Gallery of one of the Owner's Businesses: asks the API for a presigned
+// POST, sends the file straight to storage, then has the API check it and make it a Photo. The
+// caller checks the file against the shared limits first. Fails with status 401 without a
+// session, 409 when the Gallery is full, and status 0 when storage can't be reached or refuses it.
+export async function uploadPhoto(businessId: number, file: File): Promise<ApiResult<Photo>> {
+  const upload = await send<PhotoUploadUrlResponse>(
+    "POST",
+    `/me/businesses/${businessId}/photos/upload-url`,
+    { contentType: file.type, size: file.size },
+  );
+  if (!upload.ok) return upload;
+
+  const form = new FormData();
+  for (const [name, value] of Object.entries(upload.data.fields)) form.append(name, value);
+  form.append("file", file);
+  try {
+    const res = await fetch(upload.data.url, { method: "POST", body: form });
+    if (!res.ok) throw new Error(`Storage refused the upload with status ${res.status}`);
+  } catch {
+    return { ok: false, status: 0, message: "The upload failed. Please try again.", details: [] };
+  }
+
+  const confirmed = await send<PhotoResponse>("POST", `/me/businesses/${businessId}/photos`, {
+    key: upload.data.key,
+  } satisfies ConfirmPhotoInput);
+  return confirmed.ok ? { ok: true, data: confirmed.data.photo } : confirmed;
+}
+
+// Removes Photos from the Gallery of one of the Owner's Businesses; fails with status 401 without
+// a session and 404 when the Owner doesn't hold it.
+export function deletePhotos(businessId: number, photoIds: number[]): Promise<ApiResult<void>> {
+  return send<void>("DELETE", `/me/businesses/${businessId}/photos`, {
+    photoIds,
+  } satisfies DeletePhotosInput);
 }

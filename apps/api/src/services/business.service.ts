@@ -30,6 +30,7 @@ import {
   findAvailableCityCategory,
 } from "../repositories/city-category.repository.js";
 import type { ListBusinessesInput } from "../validators/business.validator.js";
+import { listGallery } from "./photo.service.js";
 
 // Lists a Business owned by `ownerId`, once its City Category is open for listing.
 export async function createBusiness(
@@ -115,12 +116,12 @@ export async function claimFirst(ownerId: string, id: number): Promise<ClaimFirs
   return findRankingSlugs(id);
 }
 
-// One of the Owner's Businesses for the edit page. 404 when another Owner holds it, so the
-// response doesn't reveal that it exists.
+// One of the Owner's Businesses for the edit page, with its Gallery. 404 when another Owner holds
+// it, so the response doesn't reveal that it exists.
 export async function getOwnerBusiness(ownerId: string, id: number): Promise<MyBusiness> {
   const row = await findOwnerBusiness(ownerId, id);
   if (!row) throw businessNotFound();
-  return toSummary(row);
+  return { ...toSummary(row), photos: await listGallery(id) };
 }
 
 // Replaces the editable fields of one of the Owner's Businesses; a missing website or description

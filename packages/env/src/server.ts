@@ -28,6 +28,15 @@ export const env = createEnv({
     TWILIO_ACCOUNT_SID: z.string().startsWith("AC").optional(),
     TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
     TWILIO_VERIFY_SERVICE_SID: z.string().startsWith("VA").optional(),
+    // S3 holds Photos in a private bucket; the IAM user may only Put/Get/Delete under
+    // businesses/*. See apps/api/.env.example for the AWS setup checklist.
+    AWS_REGION: z.string().min(1),
+    AWS_ACCESS_KEY_ID: z.string().min(1),
+    AWS_SECRET_ACCESS_KEY: z.string().min(1),
+    S3_BUCKET: z.string().min(1),
+    // The CDN (CloudFront) origin Photos are served from, e.g. https://d1234.cloudfront.net. A
+    // Photo's URL is this + "/" + its key.
+    MEDIA_PUBLIC_URL: z.url(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

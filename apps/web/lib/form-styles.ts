@@ -9,5 +9,8 @@ export const CODE_INPUT = "max-w-48 text-center text-lg font-semibold tracking-[
 export const PRIMARY_BUTTON =
   "h-11 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/85 disabled:opacity-60";
 
+export const DANGER_BUTTON =
+  "h-11 rounded-full bg-destructive px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-destructive/85 disabled:opacity-60";
+
 export const GHOST_BUTTON =
   "inline-flex h-11 items-center gap-1.5 rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";

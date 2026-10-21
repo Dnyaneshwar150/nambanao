@@ -104,10 +104,26 @@ model Business {
 
   owner        User         @relation(fields: [ownerId], references: [id])
   cityCategory CityCategory @relation(fields: [cityId, categoryId], references: [cityId, categoryId])
+  photos       Photo[]
 
   @@index([cityId, categoryId, claimedAt])
   @@index([ownerId])
   @@map("businesses")
+}
+
+// One Photo in a Business's Gallery. `key` is its S3 object key
+// (businesses/{businessId}/photos/{uuid}.{ext}); the public URL is MEDIA_PUBLIC_URL + "/" + key.
+// A Gallery is ordered by `createdAt`, oldest first.
+model Photo {
+  id         Int      @id @default(autoincrement())
+  businessId Int      @map("business_id")
+  key        String   @unique
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId])
+  @@map("photos")
 }
 
 // The models below are Better Auth's (see src/lib/auth.ts). Model and field names must match

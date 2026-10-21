@@ -54,6 +54,23 @@ export {
   type UpdateBusinessInput,
 } from "./business";
 export {
+  confirmPhotoSchema,
+  deletePhotosSchema,
+  GALLERY_MAX_PHOTOS,
+  isPhotoContentType,
+  PHOTO_CONTENT_TYPES,
+  PHOTO_MAX_BYTES,
+  photoFileProblem,
+  requestPhotoUploadSchema,
+  type ConfirmPhotoInput,
+  type DeletePhotosInput,
+  type Photo,
+  type PhotoContentType,
+  type PhotoResponse,
+  type PhotoUploadUrlResponse,
+  type RequestPhotoUploadInput,
+} from "./photo";
+export {
   indianPhoneSchema,
   ownerCheckSchema,
   OTP_LENGTH,

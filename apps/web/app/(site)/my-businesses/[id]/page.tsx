@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { EditBusinessForm } from "@/components/edit-business-form";
+import { GalleryEditor } from "@/components/gallery-editor";
 import { getMyBusiness } from "@/lib/api-client";
 
 export const metadata: Metadata = { title: "Edit Business · Nambanao", robots: { index: false } };
@@ -51,6 +52,8 @@ export default async function EditBusinessPage({ params }: Props) {
           The name, City, Category and address are fixed once listed.
         </p>
       </dl>
+
+      <GalleryEditor businessId={business.id} initialPhotos={business.photos} />
 
       <EditBusinessForm business={business} />
     </main>

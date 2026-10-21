@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { indianPhoneSchema } from "./phone";
+import type { Photo } from "./photo";
 
 // An optional public http(s) website. A bare domain ("brewbean.in") gets https:// added, so
 // owners can type it the way they'd say it; a blank one counts as none.
@@ -102,11 +103,13 @@ export type OwnedBusiness = BusinessSummary & { position: number | null };
 // GET /me/businesses: the logged-in Owner's Businesses, newest first.
 export type MyBusinessesResponse = { businesses: OwnedBusiness[] };
 
-// GET and PATCH /me/businesses/:id: one of the Owner's Businesses with every field, for editing.
+// GET and PATCH /me/businesses/:id: one of the Owner's Businesses with every field, for editing,
+// and its Gallery oldest first.
 export type MyBusiness = BusinessSummary & {
   addressLine: string;
   pincode: string;
   website: string | null;
+  photos: Photo[];
 };
 
 export type MyBusinessResponse = { business: MyBusiness };

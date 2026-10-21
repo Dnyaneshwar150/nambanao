@@ -172,6 +172,11 @@ export function findOwnerBusiness(ownerId: string, id: number): Promise<OwnerBus
   return prisma.business.findFirst({ where: { id, ownerId }, select: ownerBusinessSelect });
 }
 
+// Whether the Owner holds the Business; false when it doesn't exist or another Owner holds it.
+export async function ownerHoldsBusiness(ownerId: string, id: number): Promise<boolean> {
+  return (await prisma.business.findFirst({ where: { id, ownerId }, select: { id: true } })) !== null;
+}
+
 // Updates a Business the Owner holds; false when it doesn't exist or another Owner holds it.
 export async function updateOwnerBusiness(
   ownerId: string,

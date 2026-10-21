@@ -44,9 +44,20 @@ with no approval step.
 _Avoid_: Entity, listing, shop, vendor
 
 **Business Page**:
-A Business's own public page (images, videos and its other details), opened by clicking its card
+A Business's own public page (its Gallery and its other details), opened by clicking its card
 in a Ranking or Business Search. Its Owner sees the same page with each section editable.
 _Avoid_: Profile, detail page, listing page
+
+**Photo**:
+A picture an Owner uploads to one of their Businesses. Visible to everyone as part of that
+Business's Gallery.
+_Avoid_: Image, media, asset, attachment
+
+**Gallery**:
+The Photos of one Business, oldest first, shown on its Business Page. Only its Owner adds Photos
+to it or removes them, from that Business in My Businesses. A Gallery holds a limited number of
+Photos.
+_Avoid_: Media, album, images
 
 **My Businesses**:
 The page where a logged-in Owner sees the Businesses they hold.
