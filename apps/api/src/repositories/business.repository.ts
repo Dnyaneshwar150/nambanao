@@ -159,13 +159,22 @@ export type OwnerBusinessRow = BusinessSummaryRow & {
   website: string | null;
 };
 
-// Every column the edit page shows.
+// Every column the Business Page and the edit page show.
 const ownerBusinessSelect = {
   ...summarySelect,
   addressLine: true,
   pincode: true,
   website: true,
 } satisfies Prisma.BusinessSelect;
+
+// One Business by id for its Business Page, or null when it doesn't exist or its City Category
+// isn't available (the same Businesses Rankings and Business Search can show).
+export function findPublicBusiness(id: number): Promise<OwnerBusinessRow | null> {
+  return prisma.business.findFirst({
+    where: { id, cityCategory: availableWhere() },
+    select: ownerBusinessSelect,
+  });
+}
 
 // One Business by id, or null when it doesn't exist or another Owner holds it.
 export function findOwnerBusiness(ownerId: string, id: number): Promise<OwnerBusinessRow | null> {

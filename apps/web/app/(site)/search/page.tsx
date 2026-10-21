@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { SearchResultCard } from "@/components/search-result-card";
 import { SearchBar } from "@/components/search-bar";
 import { searchBusinesses } from "@/lib/api-client";
+import { businessPath } from "@/lib/listing-routes";
 
 type Props = { searchParams: Promise<{ q?: string | string[] }> };
 
@@ -45,7 +46,7 @@ export default async function SearchPage({ searchParams }: Props) {
       {businesses.length > 0 && (
         <ol className="mt-6 flex flex-col gap-3">
           {businesses.map((business) => (
-            <SearchResultCard key={business.id} business={business} />
+            <SearchResultCard key={business.id} business={business} href={businessPath(business.id)} />
           ))}
         </ol>
       )}

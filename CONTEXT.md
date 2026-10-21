@@ -44,9 +44,17 @@ with no approval step.
 _Avoid_: Entity, listing, shop, vendor
 
 **Business Page**:
-A Business's own public page (its Gallery and its other details), opened by clicking its card
-in a Ranking or Business Search. Its Owner sees the same page with each section editable.
+A Business's own public page (its Logo, Gallery and other details), opened by clicking its card
+in a Ranking or Business Search. It is for visitors and is never editable, even by its Owner;
+the Owner sees the same layout, editable, only from that Business in My Businesses.
 _Avoid_: Profile, detail page, listing page
+
+**Logo**:
+The one picture that stands for a Business wherever it appears: on its card and at the head of
+its Business Page. Optional; a Business without one shows the first letter of its name instead.
+Only its Owner sets, replaces or removes it, from that Business in My Businesses. A Logo is not
+a Photo: it is never part of the Gallery and doesn't count toward its limit.
+_Avoid_: Avatar, profile picture, display picture, DP
 
 **Photo**:
 A picture an Owner uploads to one of their Businesses. Visible to everyone as part of that

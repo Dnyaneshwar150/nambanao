@@ -3,7 +3,8 @@ import { ChevronRight, MapPin, Phone } from "lucide-react";
 import Link from "next/link";
 
 // A Business's public card. With `href` the whole card links there (the name's link is stretched
-// over it, the phone link sits above), as My Businesses uses to open the edit page. `children`
+// over it, the phone link sits above): Business Search opens the Business Page, My Businesses the
+// edit page. `children`
 // render under the details and above the stretched link, e.g. My Businesses' Position and claim.
 export function SearchResultCard({
   business,

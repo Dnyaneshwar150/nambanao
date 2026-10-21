@@ -50,6 +50,8 @@ export {
   type MyBusinessesResponse,
   type MyBusinessResponse,
   type OwnedBusiness,
+  type PublicBusiness,
+  type PublicBusinessResponse,
   type RankedBusiness,
   type UpdateBusinessInput,
 } from "./business";

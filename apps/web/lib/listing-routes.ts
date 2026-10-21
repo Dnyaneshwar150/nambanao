@@ -18,8 +18,14 @@ export function parseListingPath(pathname: string): ListingSelection {
 }
 
 // The listing URL for a City and/or Category; "/" when both are null.
-export function listingPath(city: CitySlug | null, category: CategorySlug | null): string {
+export function listingPath(city: string | null, category: string | null): string {
   return "/" + [city, category].filter(Boolean).join("/");
+}
+
+// A Business's Business Page, opened from its card in a Ranking or Business Search. The static
+// "business" segment wins over the [slug] route, and is never a City or Category slug.
+export function businessPath(id: number): string {
+  return `/business/${id}`;
 }
 
 // Ranking pages are a `?page=N` query on the listing URL; page 1 is the bare URL so it has one

@@ -19,6 +19,8 @@ import type {
   Photo,
   PhotoResponse,
   PhotoUploadUrlResponse,
+  PublicBusiness,
+  PublicBusinessResponse,
   RankedBusiness,
   UpdateBusinessInput,
 } from "@repo/shared";
@@ -83,6 +85,19 @@ export async function searchBusinesses(
     pageSize: json.pagination?.pageSize ?? json.data.businesses.length,
     total: json.pagination?.total ?? json.data.businesses.length,
   };
+}
+
+// One Business for its Business Page, or null when it doesn't exist or isn't public. Cached for a
+// minute like a Ranking, so an Owner's edits show up shortly after.
+export async function getBusiness(id: string): Promise<PublicBusiness | null> {
+  const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/businesses/${encodeURIComponent(id)}`, {
+    next: { revalidate: 60 },
+  });
+  if (res.status === 404) return null;
+  if (!res.ok)
+    throw new Error(`GET /businesses/:id failed with status ${res.status}`);
+  const json = (await res.json()) as ApiSuccessResponse<PublicBusinessResponse>;
+  return json.data.business;
 }
 
 // Server-side only: the Owner's Businesses, newest first, each with its Position, or null when

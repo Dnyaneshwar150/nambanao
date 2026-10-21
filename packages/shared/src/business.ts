@@ -103,14 +103,20 @@ export type OwnedBusiness = BusinessSummary & { position: number | null };
 // GET /me/businesses: the logged-in Owner's Businesses, newest first.
 export type MyBusinessesResponse = { businesses: OwnedBusiness[] };
 
-// GET and PATCH /me/businesses/:id: one of the Owner's Businesses with every field, for editing,
-// and its Gallery oldest first.
-export type MyBusiness = BusinessSummary & {
+// A Business with every public field and its Gallery oldest first, as its Business Page shows it.
+export type PublicBusiness = BusinessSummary & {
   addressLine: string;
   pincode: string;
   website: string | null;
   photos: Photo[];
 };
+
+// GET /businesses/:id: one Business for its Business Page.
+export type PublicBusinessResponse = { business: PublicBusiness };
+
+// GET and PATCH /me/businesses/:id: one of the Owner's Businesses, for editing. The same fields
+// the Business Page shows.
+export type MyBusiness = PublicBusiness;
 
 export type MyBusinessResponse = { business: MyBusiness };
 

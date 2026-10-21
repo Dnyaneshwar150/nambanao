@@ -1,7 +1,12 @@
 import type { BusinessRankingResponse, RankedBusiness } from "@repo/shared";
 import { MapPin, Phone, Trophy } from "lucide-react";
+import Link from "next/link";
 import { Fragment } from "react";
 import { RankingPager } from "@/components/ranking-pager";
+import { businessPath } from "@/lib/listing-routes";
+
+// Every row is positioned for its stretched name link (NameLink) and lifts on hover.
+const ROW_LINK = "relative transition-shadow has-[a[data-row-link]:hover]:shadow-md";
 
 // Positions shown as large tinted podium rows; everything below is a compact row.
 const PODIUM = 3;
@@ -89,14 +94,16 @@ export function BusinessRanking({
 function PodiumRow({ business, showCity }: { business: RankedBusiness; showCity: boolean }) {
   return (
     <li
-      className={`flex items-center gap-3 rounded-2xl px-3 py-4 sm:gap-4 sm:px-5 sm:py-5 ${
+      className={`${ROW_LINK} flex items-center gap-3 rounded-2xl px-3 py-4 sm:gap-4 sm:px-5 sm:py-5 ${
         business.position === 1 ? "bg-primary/15" : "bg-primary/8"
       }`}
     >
       <PositionNumber position={business.position} className="text-primary sm:text-xl" />
       <Tile name={business.name} className="size-12 bg-card text-xl text-primary shadow-sm sm:size-16 sm:text-2xl" />
       <div className="min-w-0 flex-1">
-        <h3 className="truncate font-semibold sm:text-lg">{business.name}</h3>
+        <h3 className="truncate font-semibold sm:text-lg">
+          <NameLink business={business} />
+        </h3>
         {business.description && (
           <p className="line-clamp-2 text-sm text-muted-foreground">{business.description}</p>
         )}
@@ -111,17 +118,33 @@ function PodiumRow({ business, showCity }: { business: RankedBusiness; showCity:
 function CompactRow({ business, showCity }: { business: RankedBusiness; showCity: boolean }) {
   const tier = tierStyle(business.position);
   return (
-    <li className={`flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-5 ${tier.row}`}>
+    <li className={`${ROW_LINK} flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-5 ${tier.row}`}>
       <PositionNumber position={business.position} className={tier.position} />
       <Tile name={business.name} className={`size-10 text-base sm:size-12 sm:text-lg ${tier.tile}`} />
       <div className="min-w-0 flex-1">
-        <h3 className="truncate font-medium">{business.name}</h3>
+        <h3 className="truncate font-medium">
+          <NameLink business={business} />
+        </h3>
         {business.description && (
           <p className="hidden truncate text-sm text-muted-foreground sm:block">{business.description}</p>
         )}
         <Meta business={business} showCity={showCity} />
       </div>
     </li>
+  );
+}
+
+// The Business's name, its link stretched over the whole row so clicking anywhere opens the
+// Business Page; the phone link sits above it.
+function NameLink({ business }: { business: RankedBusiness }) {
+  return (
+    <Link
+      href={businessPath(business.id)}
+      data-row-link
+      className="rounded after:absolute after:inset-0 after:rounded-2xl hover:text-primary focus-visible:outline-none focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+    >
+      {business.name}
+    </Link>
   );
 }
 
@@ -169,7 +192,7 @@ function Meta({ business, showCity }: { business: RankedBusiness; showCity: bool
       <span aria-hidden>·</span>
       <a
         href={`tel:+91${business.contactPhone}`}
-        className="inline-flex items-center gap-1 rounded hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+        className="relative inline-flex items-center gap-1 rounded hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
         <Phone className="size-3" />
         {business.contactPhone}

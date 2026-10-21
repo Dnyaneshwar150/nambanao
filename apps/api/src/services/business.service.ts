@@ -6,6 +6,7 @@ import type {
   CreateBusinessInput,
   MyBusiness,
   OwnedBusiness,
+  PublicBusiness,
   UpdateBusinessInput,
 } from "@repo/shared";
 import { toOwnerPhone } from "@repo/shared";
@@ -16,6 +17,7 @@ import {
   findBusinessesByOwner,
   findOwnerBusiness,
   findPosition,
+  findPublicBusiness,
   findRankingPage,
   findRankingSlugs,
   findSearchPage,
@@ -91,6 +93,14 @@ export async function searchBusinesses(
   return { businesses: rows.map(toSummary), total, page: input.page, pageSize: input.pageSize };
 }
 
+// One Business for its Business Page, with its Gallery. 404 when it doesn't exist or its City
+// Category isn't available.
+export async function getPublicBusiness(id: number): Promise<PublicBusiness> {
+  const row = await findPublicBusiness(id);
+  if (!row) throw businessNotFound();
+  return { ...toSummary(row), photos: await listGallery(id) };
+}
+
 // The repository's filter for one page of a listing.
 function toListingFilter({ city, category, page, pageSize }: ListBusinessesInput): ListingFilter {
   return { citySlug: city, categorySlug: category, skip: (page - 1) * pageSize, take: pageSize };
@@ -150,7 +160,8 @@ function toSummary<Row extends BusinessSummaryRow>({ cityCategory, ...business }
   return { ...business, city: cityCategory.city, category: cityCategory.category };
 }
 
-// The 404 for a Business that doesn't exist or that another Owner holds; the two look the same.
+// The 404 for a Business that doesn't exist, that another Owner holds, or that isn't public; they
+// all look the same.
 function businessNotFound() {
   return new NotFoundError("Business not found", ERROR_CODES.NOT_FOUND);
 }

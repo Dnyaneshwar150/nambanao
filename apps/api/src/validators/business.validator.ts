@@ -95,8 +95,9 @@ export function validateUpdateBusiness(body: unknown): UpdateBusinessInput {
   throw new ValidationError("Validation failed", ERROR_CODES.VALIDATION_ERROR, details);
 }
 
-// Parses the :id of a /me/businesses/:id route. Anything that isn't a positive integer can't be
-// one of the Owner's Businesses, so it's a 404 like any id they don't hold.
+// Parses the :id of a /businesses/:id or /me/businesses/:id route. Anything that isn't a positive
+// integer can't be a Business, so it's a 404 like any id that doesn't exist (or the Owner doesn't
+// hold).
 export function validateBusinessId(id: unknown): number {
   const n = Number(id);
   if (typeof id === "string" && /^\d+$/.test(id) && n > 0 && n <= 2_147_483_647) return n;
