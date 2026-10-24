@@ -2,7 +2,6 @@ import type {
   BusinessRankingResponse,
   BusinessResponse,
   BusinessSearchResponse,
-  ClaimFirstResponse,
   CreateBusinessInput,
   MyBusiness,
   OwnedBusiness,
@@ -19,7 +18,6 @@ import {
   findPosition,
   findPublicBusiness,
   findRankingPage,
-  findRankingSlugs,
   findSearchPage,
   insertBusiness,
   ownerPhoneHasBusinesses,
@@ -82,7 +80,11 @@ export async function createBusiness(
 export async function listRanking(input: ListBusinessesInput): Promise<BusinessRankingResponse> {
   const filter = toListingFilter(input);
   const [rows, total] = await findRankingPage(filter);
-  const businesses = rows.map((row, index) => ({ position: filter.skip + index + 1, ...toSummary(row) }));
+  const businesses = rows.map(({ amount, business }, index) => ({
+    position: filter.skip + index + 1,
+    bidTotal: amount,
+    ...toSummary(business),
+  }));
   return { businesses, total, page: input.page, pageSize: input.pageSize };
 }
 
@@ -112,20 +114,11 @@ function toListingFilter({ city, category, page, pageSize }: ListBusinessesInput
 export async function listOwnerBusinesses(ownerId: string): Promise<OwnedBusiness[]> {
   const rows = await findBusinessesByOwner(ownerId);
   return Promise.all(
-    rows.map(async ({ cityId, categoryId, claimedAt, ...row }) => ({
+    rows.map(async ({ topBidder, ...row }) => ({
       ...toSummary(row),
-      position: await findPosition({ id: row.id, cityId, categoryId, claimedAt }),
+      position: await findPosition(row.id, topBidder),
     })),
   );
-}
-
-// Claim #1: puts one of the Owner's Businesses at the top of its Ranking (everyone else there
-// moves down one) and returns that Ranking's City and Category. The payment is pretend and not
-// recorded. 404 like getOwnerBusiness.
-export async function claimFirst(ownerId: string, id: number): Promise<ClaimFirstResponse> {
-  const claimed = await updateOwnerBusiness(ownerId, id, { claimedAt: new Date() });
-  if (!claimed) throw businessNotFound();
-  return findRankingSlugs(id);
 }
 
 // One of the Owner's Businesses for the Owner view, with its Position and Gallery. 404 when another
@@ -169,9 +162,9 @@ function toSummary<Row extends BusinessSummaryRow>({ cityCategory, logoKey, ...b
 }
 
 // A full row as the Business Page and the Owner view read it: with its Position and Gallery.
-async function toPublicBusiness({ cityId, categoryId, claimedAt, ...row }: OwnerBusinessRow): Promise<PublicBusiness> {
+async function toPublicBusiness({ topBidder, ...row }: OwnerBusinessRow): Promise<PublicBusiness> {
   const [position, photos] = await Promise.all([
-    findPosition({ id: row.id, cityId, categoryId, claimedAt }),
+    findPosition(row.id, topBidder),
     listGallery(row.id),
   ]);
   return { ...toSummary(row), position, photos };

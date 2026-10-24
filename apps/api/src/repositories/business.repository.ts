@@ -1,4 +1,4 @@
-import type { ClaimFirstResponse, UpdateBusinessInput } from "@repo/shared";
+import type { UpdateBusinessInput } from "@repo/shared";
 import type { Prisma } from "../generated/prisma/client.js";
 import { prisma } from "../lib/prisma.js";
 import { availableWhere } from "./city-category.repository.js";
@@ -67,10 +67,29 @@ export function insertBusiness(
 
 export type ListingFilter = { citySlug?: string; categorySlug?: string; skip: number; take: number };
 
+// Which City Categories a listing spans: the available ones, narrowed to a City and Category
+// when given.
+function listingCityCategory({ citySlug, categorySlug }: ListingFilter): Prisma.CityCategoryWhereInput {
+  return availableWhere(citySlug ? { slug: citySlug } : {}, categorySlug ? { slug: categorySlug } : {});
+}
+
+export type RankingRow = { amount: number; business: BusinessSummaryRow };
+
 // One page of the Ranking for an optional City and Category, with the Ranking's size: only
-// Businesses holding a Position, newest claim first (id breaks a tie, as in findPosition).
-export function findRankingPage(filter: ListingFilter): Promise<[BusinessSummaryRow[], number]> {
-  return findPage(filter, { claimedAt: { not: null } }, [{ claimedAt: "desc" }, { id: "desc" }]);
+// Businesses with a paid Bid, highest Bid Total first, then whichever reached it first (business
+// id breaks a full tie, as in findPosition). City-wide and cross-City lists use the same order.
+export function findRankingPage(filter: ListingFilter): Promise<[RankingRow[], number]> {
+  const where: Prisma.TopBidderWhereInput = { business: { cityCategory: listingCityCategory(filter) } };
+  return prisma.$transaction([
+    prisma.topBidder.findMany({
+      where,
+      orderBy: [{ amount: "desc" }, { lastPaidAt: "asc" }, { businessId: "asc" }],
+      skip: filter.skip,
+      take: filter.take,
+      select: { amount: true, business: { select: summarySelect } },
+    }),
+    prisma.topBidder.count({ where }),
+  ]);
 }
 
 // One page of Business Search for `q` (name or description), oldest listing first, with the
@@ -79,43 +98,34 @@ export function findSearchPage(
   q: string,
   filter: ListingFilter,
 ): Promise<[BusinessSummaryRow[], number]> {
-  return findPage(
-    filter,
-    {
-      OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { description: { contains: q, mode: "insensitive" } },
-      ],
-    },
-    [{ createdAt: "asc" }, { id: "asc" }],
-  );
-}
-
-// A page of Businesses in available City Categories matching `where`, and how many match.
-function findPage(
-  { citySlug, categorySlug, skip, take }: ListingFilter,
-  where: Prisma.BusinessWhereInput,
-  orderBy: Prisma.BusinessOrderByWithRelationInput[],
-): Promise<[BusinessSummaryRow[], number]> {
-  const fullWhere: Prisma.BusinessWhereInput = {
-    ...where,
-    cityCategory: availableWhere(
-      citySlug ? { slug: citySlug } : {},
-      categorySlug ? { slug: categorySlug } : {},
-    ),
+  const where: Prisma.BusinessWhereInput = {
+    OR: [
+      { name: { contains: q, mode: "insensitive" } },
+      { description: { contains: q, mode: "insensitive" } },
+    ],
+    cityCategory: listingCityCategory(filter),
   };
 
   return prisma.$transaction([
-    prisma.business.findMany({ where: fullWhere, orderBy, skip, take, select: summarySelect }),
-    prisma.business.count({ where: fullWhere }),
+    prisma.business.findMany({
+      where,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      skip: filter.skip,
+      take: filter.take,
+      select: summarySelect,
+    }),
+    prisma.business.count({ where }),
   ]);
 }
 
-export type OwnedBusinessRow = BusinessSummaryRow & {
-  cityId: number;
-  categoryId: number;
-  claimedAt: Date | null;
-};
+// A Business's TopBidder row as findPosition reads it; null when it has no paid Bid.
+type Standing = { cityId: number; categoryId: number; amount: number; lastPaidAt: Date } | null;
+
+const standingSelect = {
+  topBidder: { select: { cityId: true, categoryId: true, amount: true, lastPaidAt: true } },
+} satisfies Prisma.BusinessSelect;
+
+export type OwnedBusinessRow = BusinessSummaryRow & { topBidder: Standing };
 
 // Every Business the Owner holds, newest first, whether or not its City Category is still active,
 // with what findPosition needs.
@@ -123,36 +133,27 @@ export function findBusinessesByOwner(ownerId: string): Promise<OwnedBusinessRow
   return prisma.business.findMany({
     where: { ownerId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    select: { ...summarySelect, cityId: true, categoryId: true, claimedAt: true },
+    select: { ...summarySelect, ...standingSelect },
   });
 }
 
-// The Position a Business holds in its City Category's Ranking: 1 + how many claimed after it
-// (findRankingPage's order). Null when it holds none.
-export async function findPosition({
-  id,
-  cityId,
-  categoryId,
-  claimedAt,
-}: Pick<OwnedBusinessRow, "id" | "cityId" | "categoryId" | "claimedAt">): Promise<number | null> {
-  if (!claimedAt) return null;
-  const above = await prisma.business.count({
+// The Position Business `id` holds in its City Category's Ranking, given its TopBidder row:
+// 1 + how many are ahead of it in findRankingPage's order. Null when it has no paid Bid.
+export async function findPosition(id: number, standing: Standing): Promise<number | null> {
+  if (!standing) return null;
+  const { cityId, categoryId, amount, lastPaidAt } = standing;
+  const ahead = await prisma.topBidder.count({
     where: {
       cityId,
       categoryId,
-      OR: [{ claimedAt: { gt: claimedAt } }, { claimedAt, id: { gt: id } }],
+      OR: [
+        { amount: { gt: amount } },
+        { amount, lastPaidAt: { lt: lastPaidAt } },
+        { amount, lastPaidAt, businessId: { lt: id } },
+      ],
     },
   });
-  return above + 1;
-}
-
-// The City and Category slugs of an existing Business's Ranking.
-export async function findRankingSlugs(id: number): Promise<ClaimFirstResponse> {
-  const { cityCategory } = await prisma.business.findUniqueOrThrow({
-    where: { id },
-    select: { cityCategory: summarySelect.cityCategory },
-  });
-  return { citySlug: cityCategory.city.slug, categorySlug: cityCategory.category.slug };
+  return ahead + 1;
 }
 
 export type OwnerBusinessRow = OwnedBusinessRow & {
@@ -167,9 +168,7 @@ const ownerBusinessSelect = {
   addressLine: true,
   pincode: true,
   website: true,
-  cityId: true,
-  categoryId: true,
-  claimedAt: true,
+  ...standingSelect,
 } satisfies Prisma.BusinessSelect;
 
 // One Business by id for its Business Page, or null when it doesn't exist or its City Category
@@ -195,7 +194,7 @@ export async function ownerHoldsBusiness(ownerId: string, id: number): Promise<b
 export async function updateOwnerBusiness(
   ownerId: string,
   id: number,
-  data: Pick<Prisma.BusinessUpdateInput, keyof UpdateBusinessInput | "claimedAt">,
+  data: Pick<Prisma.BusinessUpdateInput, keyof UpdateBusinessInput>,
 ): Promise<boolean> {
   const { count } = await prisma.business.updateMany({ where: { id, ownerId }, data });
   return count > 0;

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Trophy } from "lucide-react";
-import { ClaimFirstButton } from "@/components/claim-first-button";
 import { ListBusinessButton } from "@/components/list-business-button";
 import { SearchResultCard } from "@/components/search-result-card";
 import { getCatalogue, getMyBusinesses } from "@/lib/api-client";
@@ -10,7 +9,7 @@ import { getCatalogue, getMyBusinesses } from "@/lib/api-client";
 export const metadata: Metadata = { title: "My Businesses · Nambanao", robots: { index: false } };
 
 // /my-businesses: the logged-in Owner's Businesses, newest first, as the cards visitors see, each
-// with the Position it holds and, unless already #1, a "Pay and claim #1" button.
+// with the Position it holds (none until it has a paid Bid).
 // Rendered on every request with the visitor's cookie (reading headers makes it dynamic, so it
 // is never cached). Without a session it redirects home with the login dialog open.
 export default async function MyBusinessesPage() {
@@ -39,7 +38,6 @@ export default async function MyBusinessesPage() {
                   <Trophy className="size-4" />#{business.position} in {business.city.name} · {business.category.name}
                 </span>
               )}
-              {business.position !== 1 && <ClaimFirstButton businessId={business.id} businessName={business.name} />}
             </SearchResultCard>
           ))}
         </ol>

@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 import { sendSuccess } from "../lib/response.js";
 import {
-  claimFirst,
   editOwnerBusiness,
   getOwnerBusiness,
   listOwnerBusinesses,
@@ -39,11 +38,4 @@ export async function patchMyBusiness(req: Request, res: Response) {
   const input = validateUpdateBusiness(req.body);
   const business = await editOwnerBusiness(req.ownerId!, id, input);
   sendSuccess(res, { message: "Business updated", data: { business } });
-}
-
-// POST /me/businesses/:id/claim — behind requireSession; Claim #1 with a pretend payment. Returns
-// the Ranking's City and Category slugs; 404 when the Owner doesn't hold the Business.
-export async function postClaimFirst(req: Request, res: Response) {
-  const ranking = await claimFirst(req.ownerId!, validateBusinessId(req.params.id));
-  sendSuccess(res, { message: "Claimed #1", data: ranking });
 }

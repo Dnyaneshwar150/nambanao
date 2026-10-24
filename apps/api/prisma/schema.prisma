@@ -99,17 +99,15 @@ model Business {
   // S3 object key of its Logo (businesses/{id}/logo/{uuid}.{ext}); null when it has none. A Logo
   // is not a Photo: it's never part of the Gallery.
   logoKey      String?  @map("logo_key")
-  // When it last claimed #1; null while it holds no Position. A Ranking orders its Position
-  // holders newest claim first.
-  claimedAt    DateTime? @map("claimed_at")
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
 
   owner        User         @relation(fields: [ownerId], references: [id])
   cityCategory CityCategory @relation(fields: [cityId, categoryId], references: [cityId, categoryId])
   photos       Photo[]
+  payments     Payment[]
+  topBidder    TopBidder?
 
-  @@index([cityId, categoryId, claimedAt])
   @@index([ownerId])
   @@map("businesses")
 }
@@ -127,6 +125,52 @@ model Photo {
 
   @@index([businessId])
   @@map("photos")
+}
+
+// Where a Payment stands: CREATED when its Razorpay Order is made, PAID once settled. FAILED is
+// never set while `payment.failed` is ignored; an abandoned Order just stays CREATED.
+enum PaymentStatus {
+  CREATED
+  PAID
+  FAILED
+}
+
+// Every attempt to pay a Bid for a Business, one per Razorpay Order. `amount` is in paise. Kept
+// once settled, so a Business's Bid Total can always be rebuilt from its PAID Payments.
+model Payment {
+  id                Int           @id @default(autoincrement())
+  businessId        Int           @map("business_id")
+  amount            Int
+  razorpayOrderId   String        @unique @map("razorpay_order_id")
+  // Set when it's settled; null until then.
+  razorpayPaymentId String?       @unique @map("razorpay_payment_id")
+  status            PaymentStatus @default(CREATED)
+  paidAt            DateTime?     @map("paid_at")
+  createdAt         DateTime      @default(now()) @map("created_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([businessId])
+  @@map("payments")
+}
+
+// A Business's standing in its Rankings: one row per Business with a paid Bid. `amount` is its
+// Bid Total in paise; `lastPaidAt` is when it reached that total, so on equal totals the earlier
+// one stays ahead. City and Category are copied from the Business (both fixed once listed) so the
+// Ranking indexes need no join. Position is never stored: it's the row number over
+// `amount DESC, lastPaidAt ASC` within the City Category.
+model TopBidder {
+  businessId Int      @id @map("business_id")
+  cityId     Int      @map("city_id")
+  categoryId Int      @map("category_id")
+  amount     Int
+  lastPaidAt DateTime @map("last_paid_at")
+
+  business Business @relation(fields: [businessId], references: [id])
+
+  @@index([cityId, categoryId, amount(sort: Desc), lastPaidAt])
+  @@index([cityId, amount(sort: Desc), lastPaidAt])
+  @@map("top_bidders")
 }
 
 // The models below are Better Auth's (see src/lib/auth.ts). Model and field names must match

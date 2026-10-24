@@ -94,9 +94,10 @@ export type BusinessSummary = {
   category: { slug: string; name: string };
 };
 
-// One row of a Ranking: a Business at the Position it holds. `position` is 1-based and set by the
-// API, so the web app renders rows in the order given and never recomputes it.
-export type RankedBusiness = BusinessSummary & { position: number };
+// One row of a Ranking: a Business at the Position it holds, with its Bid Total in paise.
+// `position` is 1-based and set by the API, so the web app renders rows in the order given and
+// never recomputes it.
+export type RankedBusiness = BusinessSummary & { position: number; bidTotal: number };
 
 // One of the logged-in Owner's Businesses on My Businesses, with the Position it holds in its
 // Ranking, or null when it holds none.
@@ -124,11 +125,8 @@ export type MyBusiness = PublicBusiness;
 
 export type MyBusinessResponse = { business: MyBusiness };
 
-// POST /me/businesses/:id/claim: the City and Category of the Ranking the Business is now #1 in.
-export type ClaimFirstResponse = { citySlug: string; categorySlug: string };
-
-// GET /businesses?city=&category=&page=&pageSize=: one page of a Ranking, #1 first. Only
-// Businesses holding a Position appear. Both filters are optional; `total` counts the whole
+// GET /businesses?city=&category=&page=&pageSize=: one page of a Ranking, #1 first (highest Bid
+// Total; on equal totals, whichever reached it first). Only Businesses holding a Position appear. Both filters are optional; `total` counts the whole
 // Ranking so the client can build its pager.
 export type BusinessRankingResponse = {
   businesses: RankedBusiness[];
@@ -145,3 +143,6 @@ export type BusinessSearchResponse = Omit<BusinessRankingResponse, "businesses">
 // Rows per Ranking page when the client doesn't ask, and the most it may ask for.
 export const RANKING_PAGE_SIZE = 20;
 export const RANKING_MAX_PAGE_SIZE = 50;
+
+// The smallest Bid, in paise (₹1). There is no largest.
+export const MIN_BID_PAISE = 100;

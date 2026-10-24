@@ -11,8 +11,8 @@ type SampleBusiness = {
   pincode: string;
   contactPhone: string;
   description?: string;
-  // Holds no Position, so it shows in Business Search but not in its Ranking.
-  unclaimed?: true;
+  // Has no paid Bid, so it shows in Business Search but not in its Ranking.
+  noBid?: true;
 };
 
 // Fictional sample Businesses for local development. The two "Brew & Bean" branches share a
@@ -169,9 +169,9 @@ const DUMMY_BY_CATEGORY: Record<CategorySlug, { names: string[]; description: st
 };
 
 // Generated filler: every City Category the seed switches on gets one Business per name in
-// its Category, spread across the City's Localities. Phones are unique within one run; they come
-// from list position, so editing these lists renumbers later ones (the phone isn't part of the
-// idempotency check, so re-seeding is still safe).
+// its Category (the last with no Bid), spread across the City's Localities. Phones are unique
+// within one run; they come from list position, so editing these lists renumbers later ones (the
+// phone isn't part of the idempotency check, so re-seeding is still safe).
 function dummyBusinesses(): SampleBusiness[] {
   const businesses = CITIES.flatMap(({ slug: city }) =>
     seededCategories(city).flatMap((category, categoryIndex) => {
@@ -186,7 +186,7 @@ function dummyBusinesses(): SampleBusiness[] {
           locality,
           pincode,
           description: i % 2 === 0 ? description : undefined,
-          ...(i === names.length - 1 && { unclaimed: true as const }),
+          ...(i === names.length - 1 && { noBid: true as const }),
         };
       });
     }),
@@ -206,8 +206,8 @@ const SEED_OWNER = {
 };
 
 // Idempotent: a Business is skipped when one with the same name and Locality already exists
-// in its City Category, so ones seeded before claimedAt existed stay unclaimed until the database
-// is reset. Requires cities (and their City Categories) to be seeded first.
+// in its City Category, and a skipped Business gets no Bid, so re-seeding never adds to a Bid
+// Total. Requires cities (and their City Categories) to be seeded first.
 export async function seedBusinesses(prisma: PrismaClient) {
   const all = [...SAMPLE_BUSINESSES, ...dummyBusinesses()];
   const { id: ownerId } = await prisma.user.upsert({
@@ -227,18 +227,41 @@ export async function seedBusinesses(prisma: PrismaClient) {
     (await prisma.business.findMany({ select: { cityId: true, categoryId: true, name: true, locality: true } })).map(key),
   );
 
-  // Claims a minute apart, oldest last, so each Ranking's order is the seed's order.
-  const firstClaim = Date.now();
+  // Bid Totals ₹100 apart, falling with seed order, so each Ranking's order is the seed's order.
   const missing = all
-    .map(({ city, category, unclaimed, ...fields }, i) => ({
-      ownerId,
-      cityId: cityIds.get(city)!,
-      categoryId: categoryIds.get(category)!,
-      claimedAt: unclaimed ? null : new Date(firstClaim - i * 60_000),
-      ...fields,
+    .map(({ city, category, noBid, ...fields }, i) => ({
+      business: { ownerId, cityId: cityIds.get(city)!, categoryId: categoryIds.get(category)!, ...fields },
+      bidTotal: noBid ? null : (all.length - i) * 10_000,
     }))
-    .filter((business) => !existing.has(key(business)));
+    .filter(({ business }) => !existing.has(key(business)));
 
-  const { count } = await prisma.business.createMany({ data: missing });
-  console.log(`[seed] businesses: ${count} created, ${all.length - count} already present`);
+  const created = await prisma.business.createManyAndReturn({
+    data: missing.map(({ business }) => business),
+    select: { id: true, cityId: true, categoryId: true, name: true, locality: true },
+  });
+
+  // One PAID Payment and its TopBidder per new Business with a Bid, matched back by the same key.
+  const bidTotals = new Map(missing.map(({ business, bidTotal }) => [key(business), bidTotal]));
+  const paidAt = new Date();
+  const bids = created.flatMap((business) => {
+    const amount = bidTotals.get(key(business));
+    return amount ? [{ businessId: business.id, cityId: business.cityId, categoryId: business.categoryId, amount }] : [];
+  });
+  await prisma.$transaction([
+    prisma.payment.createMany({
+      data: bids.map(({ businessId, amount }) => ({
+        businessId,
+        amount,
+        razorpayOrderId: `seed_order_${businessId}`,
+        razorpayPaymentId: `seed_pay_${businessId}`,
+        status: "PAID" as const,
+        paidAt,
+      })),
+    }),
+    prisma.topBidder.createMany({ data: bids.map((bid) => ({ ...bid, lastPaidAt: paidAt })) }),
+  ]);
+
+  console.log(
+    `[seed] businesses: ${created.length} created (${bids.length} with a Bid), ${all.length - created.length} already present`,
+  );
 }

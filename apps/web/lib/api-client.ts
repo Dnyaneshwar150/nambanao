@@ -6,7 +6,6 @@ import type {
   BusinessResponse,
   BusinessSearchResponse,
   CatalogueResponse,
-  ClaimFirstResponse,
   ConfirmPhotoInput,
   CreateBusinessInput,
   DeletePhotosInput,
@@ -41,7 +40,8 @@ export async function getCatalogue(): Promise<CatalogueResponse> {
   return json.data;
 }
 
-// Cache tag on every Ranking fetch, expired after a Claim #1 so the claimer sees the new order.
+// Cache tag on every Ranking fetch, expired when a Business changes so no Ranking shows stale
+// details.
 export const RANKING_TAG = "ranking";
 
 export async function getRanking(
@@ -193,13 +193,6 @@ export function patchMyBusiness(
   return send<MyBusinessResponse>("PATCH", `/me/businesses/${id}`, input).then(
     (result) => (result.ok ? { ok: true, data: result.data.business } : result),
   );
-}
-
-// Server-side only (via the claimFirst Server Action): Claim #1 for one of the Owner's
-// Businesses, forwarding `cookie`. Fails with status 401 without a session and 404 when the Owner
-// doesn't hold it.
-export function postClaimFirst(cookie: string, id: number): Promise<ApiResult<ClaimFirstResponse>> {
-  return send<ClaimFirstResponse>("POST", `/me/businesses/${id}/claim`, {}, cookie);
 }
 
 // Uploads a picture the way Photos and the Logo both go: asks `path`/upload-url for a presigned

@@ -4,7 +4,6 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { BusinessPageLayout } from "@/components/business-page-layout";
-import { ClaimFirstButton } from "@/components/claim-first-button";
 import { EditBusinessDialog } from "@/components/edit-business-dialog";
 import { getMyBusiness } from "@/lib/api-client";
 import { PAGE_BUTTON_PRIMARY, PAGE_BUTTON_SECONDARY } from "@/lib/form-styles";
@@ -16,8 +15,7 @@ type Props = { params: Promise<{ id: string }> };
 
 // /my-businesses/:id: the Owner view of one of the Owner's Businesses, opened from its card on My
 // Businesses. The Business Page's layout with each section editable in place: Edit Business and
-// View public page as the header buttons, Claim #1 under them (unless already #1), the Logo menu
-// and the editable Gallery. Rendered per request with the visitor's cookie; without a session it
+// View public page as the header buttons, the Logo menu and the editable Gallery. Rendered per request with the visitor's cookie; without a session it
 // redirects home with the login dialog open, and a Business the Owner doesn't hold is a 404.
 export default async function OwnerBusinessPage({ params }: Props) {
   const { id } = await params;
@@ -46,9 +44,7 @@ export default async function OwnerBusinessPage({ params }: Props) {
             </Link>
           </>
         }
-      >
-        {business.position !== 1 && <ClaimFirstButton businessId={business.id} businessName={business.name} />}
-      </BusinessPageLayout>
+      />
     </main>
   );
 }
