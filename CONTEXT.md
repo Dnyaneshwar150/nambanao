@@ -107,19 +107,30 @@ _Avoid_: Attributes, metadata, specs, extra fields
 **Ranking**:
 The numbered Positions in one City Category (e.g. Restaurants & Cafes in Pune), #1 first. Every
 place in a Ranking is paid for: a Business appears in it only by holding a Position. Nambanao
-makes no claim that a higher Business is better. Each Ranking has its own public page.
+makes no claim that a higher Business is better. Each Ranking has its own public page, which
+shows every Position's Bid Total and ends with one open Position inviting a Bid. A City's
+all-Category list and a Category's cross-City list are not Rankings: they are ordered by Bid
+Total too, but show no Positions or prices.
 _Avoid_: Listing, results, listing page, search results, best-of
 
 **Position**:
-One numbered place (#1, #2, …) in a Ranking, which a Business holds only by paying for it. A
-Position nobody holds is shown as open, inviting a bid.
+One numbered place (#1, #2, …) in a Ranking, held by a Business with a Bid Total above zero.
+Positions are ordered by Bid Total, highest first; on equal totals, whichever Business reached
+its total first stays ahead, so matching a total puts you below it and only beating it moves you
+up. The place after the last holder is shown as open, taken by any Bid.
 _Avoid_: Slot, spot, rank (as a noun for the place)
 
-**Claim #1**:
-An Owner paying to put their Business at #1 in its Ranking. Every Business already holding a
-Position there moves down one; the most recent claim is always on top. Stands in for bidding
-until bidding exists.
-_Avoid_: Boost, promote, top up
+**Bid**:
+One payment an Owner makes for one of their Businesses, of any amount from ₹1. A Bid only
+counts once paid; it is never refunded. Made from the Claim rank button on a Ranking, which
+charges only the difference between the Business's Bid Total and the total it is aiming for.
+_Avoid_: Claim, boost, promotion, top up, payment (for the domain idea)
+
+**Bid Total**:
+The sum of a Business's paid Bids: the only thing that decides its Position. It never expires
+and never goes down, so e.g. with #1 at ₹101 and #2 at ₹99, a new Business bidding ₹100 takes
+#2 and the ₹99 one drops to #3.
+_Avoid_: Score, balance, amount spent
 
 **Business Search**:
 A cross-City, cross-Category text query that returns Businesses whose name or description
