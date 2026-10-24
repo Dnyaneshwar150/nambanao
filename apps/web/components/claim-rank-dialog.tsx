@@ -5,6 +5,7 @@ import { MIN_BID_PAISE, type OwnedBusiness, type VerifyBidResponse } from "@repo
 import { Plus, Trophy, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { settleBid } from "@/app/(site)/[slug]/actions";
 import { FormField } from "@/components/form-field";
 import { getMyBusinesses } from "@/lib/api-client";
 import { authClient } from "@/lib/auth-client";
@@ -23,7 +24,7 @@ type Owned = OwnedBusiness[] | "loading" | "unauthorized" | "error";
 // difference, so Businesses already at or above it can't be picked. Without it (City and
 // cross-City pages) the Owner types the amount to pay, `initialAmount` keeping one typed before
 // listing. Paying opens Razorpay Checkout; once settled it shows the Position actually reached and
-// refreshes the Ranking (or links to it from another page). Closing Checkout changes nothing.
+// refreshes the Ranking (or, from another page, goes to it). Closing Checkout changes nothing.
 export function ClaimRankDialog({
   open,
   onOpenChange,
@@ -94,12 +95,13 @@ export function ClaimRankDialog({
     if (!picked || charge === undefined) return;
 
     setPaying(true);
-    const outcome = await payBid(picked, charge, session?.user.phoneNumber);
+    const outcome = await payBid(picked, charge, session?.user.phoneNumber, settleBid);
     setPaying(false);
     if (outcome.status === "failed") return setError(outcome.message);
     if (outcome.status === "closed") return;
     setReached(outcome.result);
     if (pathname === rankingPath) router.refresh();
+    else router.push(rankingPath);
   }
 
   return (
@@ -142,13 +144,7 @@ export function ClaimRankDialog({
                 </p>
               </div>
               <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
-                {pathname === rankingPath ? (
-                  <Dialog.Close className={PRIMARY_BUTTON}>Done</Dialog.Close>
-                ) : (
-                  <button type="button" onClick={() => router.push(rankingPath)} className={PRIMARY_BUTTON}>
-                    See the Ranking
-                  </button>
-                )}
+                <Dialog.Close className={PRIMARY_BUTTON}>Done</Dialog.Close>
               </div>
             </>
           ) : (

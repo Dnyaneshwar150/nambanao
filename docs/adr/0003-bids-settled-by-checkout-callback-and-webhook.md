@@ -29,11 +29,11 @@ arrive is always a no-op, and a Bid is never counted twice.
   on the Ranking and see their old Position. And the webhook hits the API, which can't expire
   the web app's cache: Ranking pages are fetched with `next: { revalidate: 60, tags:
   [RANKING_TAG] }`, and only code running inside Next.js (a Server Action or route handler,
-  via `revalidateTag`) can expire that tag.
+  via `updateTag` or `revalidateTag`) can expire that tag.
 
 ## How Next.js caching fits
 
-- Settled by the callback: the Server Action calls `revalidateTag(RANKING_TAG)` after the API
+- Settled by the callback: the Server Action calls `updateTag(RANKING_TAG)` after the API
   confirms, so the next Ranking render fetches fresh data.
 - Settled only by the webhook: nothing expires the tag, so the cached Ranking is served until
   its 60-second revalidate window passes, then refreshed. A Bid settled this way shows up within
@@ -44,7 +44,9 @@ arrive is always a no-op, and a Bid is never counted twice.
 - The API needs the raw body on the webhook route to check the signature, so that route is
   mounted with `express.raw()` before the JSON body parser.
 - Test and live keys are separate env vars (`RAZORPAY_TEST_*`, `RAZORPAY_LIVE_*`), picked by
-  `RAZORPAY_MODE`; each mode has its own webhook secret.
+  `RAZORPAY_MODE`; each mode has its own webhook secret. They live only in the API: the web
+  app has no Razorpay env vars and opens Checkout with the `keyId` that
+  `POST /me/businesses/:id/bids` returns with the Order, so the key always matches the Order.
 - `payment.failed` is ignored: an abandoned Order just stays `CREATED`.
 - If the webhook should expire the cache too, add a secret-protected revalidate route handler
   in the web app for the API to call.

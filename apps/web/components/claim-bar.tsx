@@ -8,7 +8,7 @@ import { ClaimRankDialog } from "@/components/claim-rank-dialog";
 import { OwnerLoginDialog } from "@/components/owner-login-dialog";
 import { authClient } from "@/lib/auth-client";
 import { categoriesIn, findCategory, findCity } from "@/lib/catalogue";
-import { BID_STEP_PAISE, formatInr, onClaimAmount, parseRupees, positionFor, startingBid } from "@/lib/bids";
+import { BID_STEP_PAISE, onClaimAmount, parseRupees, positionFor, startingBid } from "@/lib/bids";
 
 const PERIODS = ["All-time", "Today"] as const;
 

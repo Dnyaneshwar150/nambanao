@@ -66,6 +66,7 @@ Taken from the installed packages in this repo; keep this list in sync when upgr
 | dotenv | 18.0.5 |
 | tsx | 4.23.15 |
 | @aws-sdk/client-s3 / s3-presigned-post | 3.1154.0 |
+| razorpay | 2.9.8 |
 
 ## Commands
 

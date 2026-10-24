@@ -119,13 +119,13 @@ export function findSearchPage(
 }
 
 // A Business's TopBidder row as findPosition reads it; null when it has no paid Bid.
-type Standing = { cityId: number; categoryId: number; amount: number; lastPaidAt: Date } | null;
+type MaybeStanding = { cityId: number; categoryId: number; amount: number; lastPaidAt: Date } | null;
 
 const standingSelect = {
   topBidder: { select: { cityId: true, categoryId: true, amount: true, lastPaidAt: true } },
 } satisfies Prisma.BusinessSelect;
 
-export type OwnedBusinessRow = BusinessSummaryRow & { topBidder: Standing };
+export type OwnedBusinessRow = BusinessSummaryRow & { topBidder: MaybeStanding };
 
 // Every Business the Owner holds, newest first, whether or not its City Category is still active,
 // with what findPosition needs.
@@ -139,7 +139,7 @@ export function findBusinessesByOwner(ownerId: string): Promise<OwnedBusinessRow
 
 // The Position Business `id` holds in its City Category's Ranking, given its TopBidder row:
 // 1 + how many are ahead of it in findRankingPage's order. Null when it has no paid Bid.
-export async function findPosition(id: number, standing: Standing): Promise<number | null> {
+export async function findPosition(id: number, standing: MaybeStanding): Promise<number | null> {
   if (!standing) return null;
   const { cityId, categoryId, amount, lastPaidAt } = standing;
   const ahead = await prisma.topBidder.count({
@@ -157,7 +157,7 @@ export async function findPosition(id: number, standing: Standing): Promise<numb
 }
 
 export type BusinessStandingRow = {
-  topBidder: Standing;
+  topBidder: MaybeStanding;
   cityCategory: { city: { slug: string }; category: { slug: string } };
 };
 

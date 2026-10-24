@@ -1,16 +1,10 @@
-import { env } from "@repo/env/web";
-import type { VerifyBidResponse } from "@repo/shared";
-import { settleBid } from "@/app/(site)/[slug]/actions";
-import { postBid } from "@/lib/api-client";
+import type { VerifyBidInput, VerifyBidResponse } from "@repo/shared";
+import { postBid, type ApiResult } from "@/lib/api-client";
 
 // Browser-only wrapper around Razorpay Checkout (checkout.razorpay.com/v1/checkout.js), which takes
 // Bid payments. Use `payBid` and nothing else here.
 
 const CHECKOUT_SRC = "https://checkout.razorpay.com/v1/checkout.js";
-
-// The key NEXT_PUBLIC_RAZORPAY_MODE picks, or undefined while it isn't set.
-const KEY_ID =
-  env.NEXT_PUBLIC_RAZORPAY_MODE === "live" ? env.NEXT_PUBLIC_RAZORPAY_LIVE_KEY_ID : env.NEXT_PUBLIC_RAZORPAY_TEST_KEY_ID;
 
 // What Checkout hands its `handler` once a payment succeeds.
 type CheckoutSuccess = { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string };
@@ -63,15 +57,16 @@ export type BidOutcome =
   | { status: "failed"; message: string };
 
 // Pays a Bid of `amount` paise on one of the logged-in Owner's Businesses: creates the Order,
-// opens Checkout (prefilled with `contact`, the Owner Phone as +91…, when known), then settles it
-// through the settleBid Server Action, which also expires the cached Rankings. A payment Checkout
-// took but the callback couldn't settle is still settled by the webhook, so that failure says so.
+// opens Checkout with the key id the Order came back with (prefilled with `contact`, the Owner
+// Phone as +91…, when known), then settles it through `settle`, the settleBid Server Action, which
+// also expires the cached Rankings. A payment Checkout took but the callback couldn't settle is
+// still settled by the webhook, so that failure says so.
 export async function payBid(
   business: { id: number; name: string },
   amount: number,
-  contact?: string | null,
+  contact: string | null | undefined,
+  settle: (input: VerifyBidInput) => Promise<ApiResult<VerifyBidResponse>>,
 ): Promise<BidOutcome> {
-  if (!KEY_ID) return { status: "failed", message: "Payments aren't set up yet" };
   try {
     await loadCheckout();
   } catch {
@@ -83,7 +78,7 @@ export async function payBid(
 
   const paid = await new Promise<CheckoutSuccess | null>((resolve) => {
     const checkout = new window.Razorpay!({
-      key: KEY_ID,
+      key: order.data.keyId,
       order_id: order.data.orderId,
       amount: order.data.amount,
       currency: "INR",
@@ -97,7 +92,7 @@ export async function payBid(
   });
   if (!paid) return { status: "closed" };
 
-  const settled = await settleBid({
+  const settled = await settle({
     orderId: paid.razorpay_order_id,
     paymentId: paid.razorpay_payment_id,
     signature: paid.razorpay_signature,

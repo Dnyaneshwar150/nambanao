@@ -31,11 +31,15 @@ export async function verifyBid(
   ownerId: string,
   { orderId, paymentId, signature }: VerifyBidInput,
 ): Promise<VerifyBidResponse> {
-  if (!isCheckoutSignatureValid(orderId, paymentId, signature)) throw signatureInvalid();
+  if (!isCheckoutSignatureValid(orderId, paymentId, signature)) {
+    throw new ValidationError("Payment signature is invalid", ERROR_CODES.PAYMENT_SIGNATURE_INVALID);
+  }
   const payment = await findOwnerPayment(ownerId, orderId);
   if (!payment) throw new NotFoundError("Bid not found", ERROR_CODES.NOT_FOUND);
 
-  await settleBid(orderId, paymentId);
+  // Both paths settle through settlePayment, which is idempotent: whichever of this and the
+  // webhook arrives second (or a replay) changes nothing.
+  await settlePayment(orderId, paymentId);
 
   const standing = await findBusinessStanding(payment.businessId);
   const position = standing && (await findPosition(payment.businessId, standing.topBidder));
@@ -56,21 +60,20 @@ type RazorpayWebhookEvent = {
 };
 
 // The webhook path: checks X-Razorpay-Signature over the raw body, and settles the Bid on
-// `order.paid`. Every other event is accepted and ignored. 400 on a bad signature.
+// `order.paid`. Every other event, and a signed body that isn't JSON, is accepted and ignored.
+// 400 on a bad signature.
 export async function handleRazorpayWebhook(rawBody: Buffer, signature: string | undefined): Promise<void> {
-  if (!signature || !isWebhookSignatureValid(rawBody, signature)) throw signatureInvalid();
-  const { event, payload } = JSON.parse(rawBody.toString("utf8")) as RazorpayWebhookEvent;
-  if (event !== "order.paid") return;
-  const payment = payload?.payment?.entity;
-  if (payment?.id && payment.order_id) await settleBid(payment.order_id, payment.id);
-}
-
-// The one settle function both paths call. Idempotent: the path that arrives second (or a
-// replay, or an Order that isn't a Bid) changes nothing.
-function settleBid(orderId: string, paymentId: string): Promise<boolean> {
-  return settlePayment(orderId, paymentId);
-}
-
-function signatureInvalid() {
-  return new ValidationError("Payment signature is invalid", ERROR_CODES.PAYMENT_SIGNATURE_INVALID);
+  if (!signature || !isWebhookSignatureValid(rawBody, signature)) {
+    throw new ValidationError("Payment signature is invalid", ERROR_CODES.PAYMENT_SIGNATURE_INVALID);
+  }
+  let body: RazorpayWebhookEvent | null;
+  try {
+    body = JSON.parse(rawBody.toString("utf8")) as RazorpayWebhookEvent | null;
+  } catch {
+    return;
+  }
+  if (body?.event !== "order.paid") return;
+  const payment = body.payload?.payment?.entity;
+  // settlePayment ignores an Order that isn't a Bid, or one the Checkout path already settled.
+  if (payment?.id && payment.order_id) await settlePayment(payment.order_id, payment.id);
 }
