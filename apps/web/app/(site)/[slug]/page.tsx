@@ -30,8 +30,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return page ? { title: `${page.heading} · Nambanao` } : {};
 }
 
-// /{city} or /{category} (?page=N): one page of the Ranking for that City or Category. A City
-// page also shows the claim bar; a Category page spans Cities, so each row names its City.
+// /{city} or /{category} (?page=N): the claim bar ("Claim a rank", asking the missing Category or
+// City), then one page of the list for that City or Category, ordered by Bid Total. A Category
+// page spans Cities, so each row names its City.
 // A malformed or past-the-end page number is a 404.
 export default async function CityOrCategoryPage({
   params,
@@ -47,7 +48,7 @@ export default async function CityOrCategoryPage({
   return (
     <main className="mx-auto w-full max-w-310 px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{page.heading}</h1>
-      {page.city ? <ClaimBar catalogue={page.catalogue} city={page.city.slug} /> : <div className="h-6" />}
+      <ClaimBar catalogue={page.catalogue} city={page.city?.slug} category={page.category?.slug} />
       <BusinessRanking
         ranking={ranking}
         path={listingPath(page.city?.slug ?? null, page.category?.slug ?? null)}

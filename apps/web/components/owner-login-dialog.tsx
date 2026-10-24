@@ -15,15 +15,18 @@ import { CODE_INPUT, GHOST_BUTTON, INPUT, PRIMARY_BUTTON } from "@/lib/form-styl
 // The header's "Log in" modal. The Owner types their phone, which is checked against the API
 // before any code is texted: a number holding no Businesses gets a "List your business" prompt
 // (calling `onListBusiness` with the number) and no SMS. Otherwise a code is texted, and verifying
-// it logs the Owner in and lands on My Businesses. Editing the number goes back to the start.
+// it logs the Owner in and lands on My Businesses, or with `onLoggedIn` (the claim bar) closes and
+// calls it instead. Editing the number goes back to the start.
 export function OwnerLoginDialog({
   open,
   onOpenChange,
   onListBusiness,
+  onLoggedIn,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onListBusiness: (phone: string) => void;
+  onLoggedIn?: () => void;
 }) {
   const router = useRouter();
   const [phone, setPhone] = useState("");
@@ -67,7 +70,7 @@ export function OwnerLoginDialog({
     await requestCode(parsed.data);
   }
 
-  // Verifies the code, which logs the Owner in, then lands on My Businesses.
+  // Verifies the code, which logs the Owner in, then lands on My Businesses (or calls onLoggedIn).
   async function onSubmitCode() {
     if (code.length !== OTP_LENGTH) return setCodeError(`Enter the ${OTP_LENGTH}-digit code`);
 
@@ -78,7 +81,8 @@ export function OwnerLoginDialog({
       return setCodeError(error);
     }
     onOpenChange(false);
-    router.push("/my-businesses");
+    if (onLoggedIn) onLoggedIn();
+    else router.push("/my-businesses");
   }
 
   return (
@@ -90,7 +94,7 @@ export function OwnerLoginDialog({
             <div>
               <Dialog.Title className="text-xl font-semibold tracking-tight">Log in</Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                Manage the Businesses you&rsquo;ve listed.
+                {onLoggedIn ? "Log in to bid for one of your Businesses." : <>Manage the Businesses you&rsquo;ve listed.</>}
               </Dialog.Description>
             </div>
             <Dialog.Close

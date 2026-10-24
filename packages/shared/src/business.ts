@@ -100,8 +100,9 @@ export type BusinessSummary = {
 export type RankedBusiness = BusinessSummary & { position: number; bidTotal: number };
 
 // One of the logged-in Owner's Businesses on My Businesses, with the Position it holds in its
-// Ranking, or null when it holds none.
-export type OwnedBusiness = BusinessSummary & { position: number | null };
+// Ranking (null when it holds none) and its Bid Total in paise (0 before its first paid Bid), so
+// a Bid aiming at a total charges only the difference.
+export type OwnedBusiness = BusinessSummary & { position: number | null; bidTotal: number };
 
 // GET /me/businesses: the logged-in Owner's Businesses, newest first.
 export type MyBusinessesResponse = { businesses: OwnedBusiness[] };

@@ -110,13 +110,15 @@ function toListingFilter({ city, category, page, pageSize }: ListBusinessesInput
   return { citySlug: city, categorySlug: category, skip: (page - 1) * pageSize, take: pageSize };
 }
 
-// The Businesses the Owner holds, newest first, each with its Position, for My Businesses.
+// The Businesses the Owner holds, newest first, each with its Position and Bid Total, for My
+// Businesses and the Claim rank dialog.
 export async function listOwnerBusinesses(ownerId: string): Promise<OwnedBusiness[]> {
   const rows = await findBusinessesByOwner(ownerId);
   return Promise.all(
     rows.map(async ({ topBidder, ...row }) => ({
       ...toSummary(row),
       position: await findPosition(row.id, topBidder),
+      bidTotal: topBidder?.amount ?? 0,
     })),
   );
 }

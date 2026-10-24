@@ -7,6 +7,8 @@ import type {
   BusinessSearchResponse,
   CatalogueResponse,
   ConfirmPhotoInput,
+  CreateBidInput,
+  CreateBidResponse,
   CreateBusinessInput,
   DeletePhotosInput,
   ErrorDetail,
@@ -23,6 +25,8 @@ import type {
   PublicBusinessResponse,
   RankedBusiness,
   UpdateBusinessInput,
+  VerifyBidInput,
+  VerifyBidResponse,
 } from "@repo/shared";
 
 // `status` is the HTTP status of a failed request, or 0 when the server couldn't be reached.
@@ -40,8 +44,8 @@ export async function getCatalogue(): Promise<CatalogueResponse> {
   return json.data;
 }
 
-// Cache tag on every Ranking fetch, expired when a Business changes so no Ranking shows stale
-// details.
+// Cache tag on every Ranking fetch, expired when a Business changes or a Bid is settled so no
+// Ranking shows stale details or Positions.
 export const RANKING_TAG = "ranking";
 
 export async function getRanking(
@@ -105,11 +109,13 @@ export async function getBusiness(id: string): Promise<PublicBusiness | null> {
   return json.data.business;
 }
 
-// Server-side only: the Owner's Businesses, newest first, each with its Position, or null when
-// `cookie` (the incoming request's Cookie header) carries no valid session.
-export async function getMyBusinesses(cookie: string): Promise<OwnedBusiness[] | null> {
+// The Owner's Businesses, newest first, each with its Position and Bid Total, or null when there
+// is no valid session. On the server pass `cookie` (the incoming request's Cookie header); in the
+// browser omit it and the browser's own cookie is sent.
+export async function getMyBusinesses(cookie?: string): Promise<OwnedBusiness[] | null> {
   const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/me/businesses`, {
-    headers: { cookie },
+    headers: cookie !== undefined ? { cookie } : undefined,
+    credentials: "include",
     cache: "no-store",
   });
   if (res.status === 401) return null;
@@ -182,6 +188,19 @@ export function postBusiness(
   return send<{ business: BusinessResponse }>("POST", "/businesses", input).then(
     (result) => (result.ok ? { ok: true, data: result.data.business } : result),
   );
+}
+
+// Starts a Bid of `amount` paise on one of the Owner's Businesses: the Razorpay Order to open
+// Checkout for. Fails with status 401 without a session, 404 when the Owner doesn't hold the
+// Business and 503 while the API's Razorpay keys aren't set.
+export function postBid(businessId: number, amount: number): Promise<ApiResult<CreateBidResponse>> {
+  return send<CreateBidResponse>("POST", `/me/businesses/${businessId}/bids`, { amount } satisfies CreateBidInput);
+}
+
+// Server-side only (the settleBid Server Action): settles a paid Bid from what Checkout returned,
+// as the Owner whose Cookie header is `cookie`. Fails with status 400 on a bad signature.
+export function postVerifyBid(input: VerifyBidInput, cookie: string): Promise<ApiResult<VerifyBidResponse>> {
+  return send<VerifyBidResponse>("POST", "/me/bids/verify", input, cookie);
 }
 
 // Saves the editable fields of one of the Owner's Businesses; fails with status 401 without a

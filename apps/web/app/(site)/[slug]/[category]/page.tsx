@@ -32,7 +32,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 // /{city}/{category} (?page=N), e.g. /pune/restaurants-cafes: the claim bar, then one page of
-// the Ranking. A malformed or past-the-end page number is a 404.
+// the Ranking. The claim bar always reads page 1 (the same cached fetch on page 1), so its amount
+// starts above #1 and its heading can tell the Position an amount reaches. A malformed or
+// past-the-end page number is a 404.
 export default async function CityCategoryPage({
   params,
   searchParams,
@@ -43,11 +45,17 @@ export default async function CityCategoryPage({
 
   const ranking = await getRanking(page.city.slug, page.category.slug, rankPage);
   if (rankPage > 1 && ranking.businesses.length === 0) notFound();
+  const top = rankPage === 1 ? ranking : await getRanking(page.city.slug, page.category.slug, 1);
 
   return (
     <main className="mx-auto w-full max-w-310 px-4 py-8 sm:px-6">
       <h1 className="text-2xl font-semibold tracking-tight">{page.heading}</h1>
-      <ClaimBar catalogue={page.catalogue} city={page.city.slug} category={page.category.slug} />
+      <ClaimBar
+        catalogue={page.catalogue}
+        city={page.city.slug}
+        category={page.category.slug}
+        ranking={{ totals: top.businesses.map((b) => b.bidTotal), size: top.total }}
+      />
       <BusinessRanking ranking={ranking} path={listingPath(page.city.slug, page.category.slug)} />
     </main>
   );

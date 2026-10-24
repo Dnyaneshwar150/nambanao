@@ -7,6 +7,7 @@ import {
   indianPhoneSchema,
   OTP_LENGTH,
   toOwnerPhone,
+  type BusinessResponse,
   type CatalogueResponse,
   type CreateBusinessInput,
 } from "@repo/shared";
@@ -36,7 +37,11 @@ function issuesToErrors(issues: { path: PropertyKey[]; message: string }[]): Fie
 function SelectInput({ invalid, ...props }: React.ComponentProps<"select"> & { invalid?: boolean }) {
   return (
     <div className="relative">
-      <select {...props} aria-invalid={invalid || undefined} className={`${INPUT} appearance-none pr-9`} />
+      <select
+        {...props}
+        aria-invalid={invalid || undefined}
+        className={`${INPUT} appearance-none pr-9 disabled:bg-muted disabled:text-muted-foreground`}
+      />
       <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" />
     </div>
   );
@@ -52,21 +57,22 @@ function SelectInput({ invalid, ...props }: React.ComponentProps<"select"> & { i
 // and description, then POSTs the Business with the session cookie and lands on My Businesses,
 // where it is at the top. Back keeps every value.
 // `initial` pre-fills what the caller already knows (name, City, Category, and an Owner Phone the
-// login dialog was given); `bid`, from the claim bar, is shown for context only, since bidding
-// isn't built yet. The Category dropdown offers the selected City's City Categories; switching
-// City clears a Category the new City doesn't have.
+// login dialog was given). The Category dropdown offers the selected City's City Categories;
+// switching City clears a Category the new City doesn't have.
+// With `onListed` (the claim bar's Claim rank flow) the City and Category from `initial` are fixed,
+// and the listed Business is handed to `onListed` to pay for instead of landing on My Businesses.
 export function ClaimBusinessDialog({
   catalogue,
   open,
   onOpenChange,
   initial,
-  bid,
+  onListed,
 }: {
   catalogue: CatalogueResponse;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initial: Partial<Pick<FormValues, "name" | "citySlug" | "categorySlug">> & { ownerPhone?: string };
-  bid?: string;
+  onListed?: (business: BusinessResponse) => void;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -99,10 +105,12 @@ export function ClaimBusinessDialog({
   // On open, pick up an existing session so a logged-in Owner skips the OTP.
   useEffect(() => {
     if (!open) return;
+    // Takes the whole result rather than destructuring `{ data }` in the parameter: getSession is
+    // generic over its fetch options, and a binding pattern there loses the inferred type.
     authClient
       .getSession()
-      .then(({ data }) => {
-        const phone = data?.user.phoneNumber?.slice(3);
+      .then((session) => {
+        const phone = session.data?.user.phoneNumber?.slice(3);
         setLoggedInPhone(phone);
         if (phone) setOwnerPhone(phone);
       })
@@ -114,6 +122,7 @@ export function ClaimBusinessDialog({
     setValues((v) => ({ ...v, [field]: e.target.value }));
   const invalid = (field: keyof FieldErrors) => (errors[field] ? true : undefined);
   const categories = categoriesIn(catalogue, values.citySlug);
+  const placeFixed = onListed !== undefined;
   const verified = loggedInPhone !== undefined && loggedInPhone === ownerPhone;
   const codeSent = !verified && codeSentTo !== undefined && codeSentTo === ownerPhone;
 
@@ -188,6 +197,7 @@ export function ClaimBusinessDialog({
 
     if (result.ok) {
       onOpenChange(false);
+      if (onListed) return onListed(result.data);
       // Already on My Businesses, the same URL would not refetch it, so refresh instead.
       return pathname === "/my-businesses" ? router.refresh() : router.push("/my-businesses");
     }
@@ -218,15 +228,10 @@ export function ClaimBusinessDialog({
           <div className="flex items-start justify-between gap-4 border-b border-border px-6 pt-6 pb-4">
             <div>
               <Dialog.Title className="text-xl font-semibold tracking-tight">
-                {bid ? "Claim your rank" : "List your business"}
+                {onListed ? "Claim your rank" : "List your business"}
               </Dialog.Title>
               <Dialog.Description className="mt-1 text-sm text-muted-foreground">
-                Step {step === "basics" ? 1 : 2} of 2
-                {bid && (
-                  <>
-                    {" "}· Bid: <span className="font-semibold text-primary">{bid}</span>
-                  </>
-                )}
+                Step {step === "basics" ? 1 : 2} of 2{onListed && " · then pay"}
               </Dialog.Description>
             </div>
             <Dialog.Close
@@ -246,13 +251,13 @@ export function ClaimBusinessDialog({
                   </FormField>
                 </div>
                 <FormField label="City" error={errors.citySlug}>
-                  <SelectInput value={values.citySlug} onChange={onCityChange} invalid={invalid("citySlug")}>
+                  <SelectInput value={values.citySlug} onChange={onCityChange} invalid={invalid("citySlug")} disabled={placeFixed}>
                     <option value="" disabled>Choose a city</option>
                     {catalogue.cities.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </SelectInput>
                 </FormField>
                 <FormField label="Category" error={errors.categorySlug}>
-                  <SelectInput value={values.categorySlug} onChange={set("categorySlug")} invalid={invalid("categorySlug")}>
+                  <SelectInput value={values.categorySlug} onChange={set("categorySlug")} invalid={invalid("categorySlug")} disabled={placeFixed}>
                     <option value="" disabled>Choose a category</option>
                     {categories.map((c) => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </SelectInput>
@@ -349,7 +354,7 @@ export function ClaimBusinessDialog({
                   <ArrowLeft className="size-4" /> Back
                 </button>
                 <button type="submit" disabled={submitting} className={PRIMARY_BUTTON}>
-                  {submitting ? "Please wait…" : bid ? "Claim rank" : "List business"}
+                  {submitting ? "Please wait…" : onListed ? "List & continue" : "List business"}
                 </button>
               </div>
             </form>
