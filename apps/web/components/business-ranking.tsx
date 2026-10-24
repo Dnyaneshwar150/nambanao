@@ -1,13 +1,18 @@
-import type { BusinessRankingResponse, RankedBusiness } from "@repo/shared";
+import { MIN_BID_PAISE, type BusinessRankingResponse, type RankedBusiness } from "@repo/shared";
 import { MapPin, Phone, Trophy } from "lucide-react";
 import Link from "next/link";
 import { Fragment } from "react";
 import { BusinessLogo } from "@/components/business-logo";
+import { ClaimTooltip } from "@/components/claim-tooltip";
 import { RankingPager } from "@/components/ranking-pager";
+import { formatInr } from "@/lib/bids";
 import { businessPath } from "@/lib/listing-routes";
 
-// Every row is positioned for its stretched name link (NameLink) and lifts on hover.
-const ROW_LINK = "relative transition-shadow has-[a[data-row-link]:hover]:shadow-md";
+// Every row is positioned for its stretched name link (NameLink) and lifts on hover; `group`
+// lets its ClaimTooltip show on that hover.
+const ROW_LINK = "group relative transition-shadow has-[a[data-row-link]:hover]:shadow-md";
+
+type RowProps = { business: RankedBusiness; showCity: boolean; claimable: boolean };
 
 // Positions shown as large tinted podium rows; everything below is a compact row.
 const PODIUM = 3;
@@ -37,22 +42,31 @@ function tierStyle(position: number): { row: string; position: string; tile: str
 
 // One page of a Ranking: a "Showing 21–40 of 312" line, the rows in the order the API returned
 // them, then the pager. `path` is the listing URL the pager links from; `showCity` adds each
-// row's City, for Rankings that span Cities (e.g. /restaurants-cafes).
+// row's City, for Rankings that span Cities (e.g. /restaurants-cafes). `claimable` is for a City
+// Category's Ranking (/{city}/{category}), whose claim bar takes Bids: each card gets its
+// "Claim #N" tooltip and the last page ends with the open row (all an empty Ranking shows).
 export function BusinessRanking({
   ranking,
   path,
   showCity = false,
+  claimable = false,
 }: {
   ranking: BusinessRankingResponse;
   path: string;
   showCity?: boolean;
+  claimable?: boolean;
 }) {
   const { businesses, total, page, pageSize } = ranking;
+  const totalPages = Math.ceil(total / pageSize);
 
   if (total === 0) {
-    return (
+    return claimable ? (
+      <ol aria-label="Ranking">
+        <OpenRow position={1} />
+      </ol>
+    ) : (
       <p className="rounded-2xl border border-dashed border-border px-6 py-12 text-center text-muted-foreground">
-        No businesses listed here yet. Claim #1 and be the first.
+        No businesses listed here yet.
       </p>
     );
   }
@@ -75,24 +89,25 @@ export function BusinessRanking({
         {businesses.map((business) => (
           <Fragment key={business.id}>
             {business.position <= PODIUM ? (
-              <PodiumRow business={business} showCity={showCity} />
+              <PodiumRow business={business} showCity={showCity} claimable={claimable} />
             ) : (
-              <CompactRow business={business} showCity={showCity} />
+              <CompactRow business={business} showCity={showCity} claimable={claimable} />
             )}
             {TIER_ENDS.some((end) => end === business.position) && business.position < total && (
               <TierDivider label={`Top ${business.position}`} />
             )}
           </Fragment>
         ))}
+        {claimable && page === totalPages && <OpenRow position={total + 1} />}
       </ol>
 
-      <RankingPager path={path} page={page} totalPages={Math.ceil(total / pageSize)} />
+      <RankingPager path={path} page={page} totalPages={totalPages} />
     </section>
   );
 }
 
 // #1–#3: a tinted card with a large tile and a two-line description.
-function PodiumRow({ business, showCity }: { business: RankedBusiness; showCity: boolean }) {
+function PodiumRow({ business, showCity, claimable }: RowProps) {
   return (
     <li
       className={`${ROW_LINK} flex items-center gap-3 rounded-2xl px-3 py-4 sm:gap-4 sm:px-5 sm:py-5 ${
@@ -114,13 +129,14 @@ function PodiumRow({ business, showCity }: { business: RankedBusiness; showCity:
         )}
         <Meta business={business} showCity={showCity} />
       </div>
+      {claimable && <ClaimTooltip position={business.position} bidTotal={business.bidTotal} />}
     </li>
   );
 }
 
 // #4 and below: denser, one-line description (hidden on phones to keep rows short), styled by
 // its tier.
-function CompactRow({ business, showCity }: { business: RankedBusiness; showCity: boolean }) {
+function CompactRow({ business, showCity, claimable }: RowProps) {
   const tier = tierStyle(business.position);
   return (
     <li className={`${ROW_LINK} flex items-center gap-3 px-3 py-3 sm:gap-4 sm:px-5 ${tier.row}`}>
@@ -139,6 +155,7 @@ function CompactRow({ business, showCity }: { business: RankedBusiness; showCity
         )}
         <Meta business={business} showCity={showCity} />
       </div>
+      {claimable && <ClaimTooltip position={business.position} bidTotal={business.bidTotal} />}
     </li>
   );
 }
@@ -167,6 +184,20 @@ function TierDivider({ label }: { label: string }) {
         {label}
       </span>
       <span className="h-px flex-1 bg-primary/30" />
+    </li>
+  );
+}
+
+// The Position after the last holder, which any Bid from ₹1 takes: "#1 is open" on an empty
+// Ranking.
+function OpenRow({ position }: { position: number }) {
+  return (
+    <li className="flex items-center gap-3 rounded-2xl border border-dashed border-primary/40 px-3 py-4 sm:gap-4 sm:px-5">
+      <PositionNumber position={position} className="text-primary" />
+      <p className="text-muted-foreground">
+        <span className="font-semibold text-foreground">#{position} is open</span> — any Bid from{" "}
+        {formatInr(MIN_BID_PAISE)}
+      </p>
     </li>
   );
 }

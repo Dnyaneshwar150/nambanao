@@ -32,7 +32,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 // /{city}/{category} (?page=N), e.g. /pune/restaurants-cafes: the claim bar, then one page of
-// the Ranking. The claim bar always reads page 1 (the same cached fetch on page 1), so its amount
+// the Ranking, claimable (card tooltips set the bar's amount; the last page ends with the open
+// row). The claim bar always reads page 1 (the same cached fetch on page 1), so its amount
 // starts above #1 and its heading can tell the Position an amount reaches. A malformed or
 // past-the-end page number is a 404.
 export default async function CityCategoryPage({
@@ -56,7 +57,7 @@ export default async function CityCategoryPage({
         category={page.category.slug}
         ranking={{ totals: top.businesses.map((b) => b.bidTotal), size: top.total }}
       />
-      <BusinessRanking ranking={ranking} path={listingPath(page.city.slug, page.category.slug)} />
+      <BusinessRanking ranking={ranking} path={listingPath(page.city.slug, page.category.slug)} claimable />
     </main>
   );
 }

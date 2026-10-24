@@ -22,7 +22,28 @@ export function parseRupees(typed: string): number | undefined {
 // Ranking is empty. `totals` are the Ranking's top Bid Totals, highest first.
 export function startingBid(totals: number[]): number {
   const top = totals[0];
-  return top === undefined ? MIN_BID_PAISE : (Math.floor(top / 100) + 1) * 100;
+  return top === undefined ? MIN_BID_PAISE : bidAbove(top);
+}
+
+// The next whole rupee above a Bid Total: the least Bid Total that passes it.
+export function bidAbove(total: number): number {
+  return (Math.floor(total / 100) + 1) * 100;
+}
+
+const CLAIM_AMOUNT_EVENT = "nambanao:claim-amount";
+
+// Asks the Ranking page's claim bar to show `paise` and scroll into view, as a card's "Claim #N"
+// tooltip does. The bar listens with onClaimAmount.
+export function requestClaimAmount(paise: number) {
+  window.dispatchEvent(new CustomEvent<number>(CLAIM_AMOUNT_EVENT, { detail: paise }));
+}
+
+// Calls `handler` with each amount passed to requestClaimAmount. Returns the unsubscribe, so it
+// can be returned from a useEffect.
+export function onClaimAmount(handler: (paise: number) => void): () => void {
+  const listener = (e: Event) => handler((e as CustomEvent<number>).detail);
+  window.addEventListener(CLAIM_AMOUNT_EVENT, listener);
+  return () => window.removeEventListener(CLAIM_AMOUNT_EVENT, listener);
 }
 
 // The Position a Business would hold with a Bid Total of `amount`, from the Ranking's top

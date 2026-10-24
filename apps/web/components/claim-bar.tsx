@@ -2,13 +2,13 @@
 
 import { MIN_BID_PAISE, type CatalogueResponse, type CategorySlug, type CitySlug } from "@repo/shared";
 import { ChevronDown, Minus, Plus, Store, Trophy } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClaimBusinessDialog } from "@/components/claim-business-dialog";
 import { ClaimRankDialog } from "@/components/claim-rank-dialog";
 import { OwnerLoginDialog } from "@/components/owner-login-dialog";
 import { authClient } from "@/lib/auth-client";
 import { categoriesIn, findCategory, findCity } from "@/lib/catalogue";
-import { BID_STEP_PAISE, formatInr, parseRupees, positionFor, startingBid } from "@/lib/bids";
+import { BID_STEP_PAISE, formatInr, onClaimAmount, parseRupees, positionFor, startingBid } from "@/lib/bids";
 
 const PERIODS = ["All-time", "Today"] as const;
 
@@ -27,6 +27,7 @@ type Step = "none" | "login" | "list" | "rank";
 // reaches among `ranking.totals` (the Ranking's top Bid Totals, highest first). On a City or a
 // cross-City Category page it reads "Claim a rank" with a dropdown for the missing Category or
 // City, and the dialog asks the amount. The period toggle is a placeholder.
+// A Ranking card's "Claim #N" tooltip sets the amount and scrolls here (requestClaimAmount).
 // "Claim rank" logs the Owner in if needed (OwnerLoginDialog), then ClaimRankDialog offers their
 // Businesses in that City Category or listing a new one (ClaimBusinessDialog, pre-filled with the
 // typed name), and pays through Razorpay Checkout.
@@ -57,6 +58,7 @@ export function ClaimBar({
   const [listPhone, setListPhone] = useState("");
   const [pendingAmount, setPendingAmount] = useState<number>();
   const [listedId, setListedId] = useState<number>();
+  const sectionRef = useRef<HTMLElement>(null);
 
   const position = ranking ? positionFor(bid, ranking.totals, ranking.size) : null;
   const cityName = findCity(catalogue, citySlug)?.name;
@@ -73,6 +75,16 @@ export function ClaimBar({
     setBidText(String(paise / 100));
   }
 
+  useEffect(
+    () =>
+      onClaimAmount((paise) => {
+        setAmount(paise);
+        const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        sectionRef.current?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
+      }),
+    [],
+  );
+
   function onClaim() {
     setListedId(undefined);
     setPendingAmount(undefined);
@@ -84,7 +96,7 @@ export function ClaimBar({
   };
 
   return (
-    <section className="flex flex-col items-center gap-6 py-8 sm:gap-8 sm:py-10">
+    <section ref={sectionRef} className="flex flex-col items-center gap-6 py-8 sm:gap-8 sm:py-10">
       <div role="radiogroup" aria-label="Ranking period" className="flex rounded-full border border-border bg-background p-1">
         {PERIODS.map((p) => {
           const active = p === period;
