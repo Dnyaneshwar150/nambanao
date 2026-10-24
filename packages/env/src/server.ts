@@ -37,6 +37,17 @@ export const env = createEnv({
     // The CDN (CloudFront) origin Photos are served from, e.g. https://d1234.cloudfront.net. A
     // Photo's URL is this + "/" + its key.
     MEDIA_PUBLIC_URL: z.url(),
+    // Razorpay takes Bid payments. RAZORPAY_MODE picks which key set below is used; the other may
+    // be left unset. Key id/secret are from Dashboard → API Keys, the webhook secret is the one
+    // set on the webhook (Dashboard → Webhooks, event order.paid → {API}/webhooks/razorpay). Bids
+    // answer 503 while the picked set is incomplete.
+    RAZORPAY_MODE: z.enum(["test", "live"]).default("test"),
+    RAZORPAY_TEST_KEY_ID: z.string().startsWith("rzp_test_").optional(),
+    RAZORPAY_TEST_KEY_SECRET: z.string().min(1).optional(),
+    RAZORPAY_TEST_WEBHOOK_SECRET: z.string().min(1).optional(),
+    RAZORPAY_LIVE_KEY_ID: z.string().startsWith("rzp_live_").optional(),
+    RAZORPAY_LIVE_KEY_SECRET: z.string().min(1).optional(),
+    RAZORPAY_LIVE_WEBHOOK_SECRET: z.string().min(1).optional(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

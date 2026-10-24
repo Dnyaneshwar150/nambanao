@@ -156,6 +156,22 @@ export async function findPosition(id: number, standing: Standing): Promise<numb
   return ahead + 1;
 }
 
+export type BusinessStandingRow = {
+  topBidder: Standing;
+  cityCategory: { city: { slug: string }; category: { slug: string } };
+};
+
+// A Business's TopBidder row and its Ranking's slugs, or null when it doesn't exist.
+export function findBusinessStanding(id: number): Promise<BusinessStandingRow | null> {
+  return prisma.business.findUnique({
+    where: { id },
+    select: {
+      ...standingSelect,
+      cityCategory: { select: { city: { select: { slug: true } }, category: { select: { slug: true } } } },
+    },
+  });
+}
+
 export type OwnerBusinessRow = OwnedBusinessRow & {
   addressLine: string;
   pincode: string;

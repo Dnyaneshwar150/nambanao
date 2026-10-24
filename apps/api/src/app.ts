@@ -10,6 +10,7 @@ import { cityRouter } from "./routes/city.routes.js";
 import { meRouter } from "./routes/me.routes.js";
 import { ownerRouter } from "./routes/owner.routes.js";
 import { profileRouter } from "./routes/profile.routes.js";
+import { webhookRouter } from "./routes/webhook.routes.js";
 import { NotFoundError } from "./errors/not-found.error.js";
 import { ERROR_CODES } from "./errors/error.codes.js";
 import { errorHandler } from "./middleware/error.middleware.js";
@@ -21,6 +22,8 @@ export function createApp(): Express {
   app.use(cors({ origin: env.WEB_ORIGIN, credentials: true }));
   // Better Auth parses its own bodies, so it's mounted before express.json().
   app.all("/api/auth/*splat", toNodeHandler(auth));
+  // Webhooks check a signature over their raw body, so they're mounted before express.json() too.
+  app.use("/webhooks", webhookRouter);
   app.use(express.json());
 
   app.get("/health", (_req: Request, res: Response) => {
