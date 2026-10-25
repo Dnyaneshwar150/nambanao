@@ -137,3 +137,26 @@ A cross-City, cross-Category text query that returns Businesses whose name or de
 matches the query. Distinct from a Ranking: results are not ordered by Position and carry no
 Position number. Accessed via a dedicated Search Results page (not a Ranking page).
 _Avoid_: Global search results, search ranking
+
+### Audience
+
+**Visitor**:
+Anyone browsing the public site, known only anonymously and never by name or phone. An Owner
+browsing the site is a Visitor too; their views are kept, not discarded, so they can be told
+apart later.
+_Avoid_: User, guest, viewer, traffic
+
+**Page View**:
+One Visitor opening any page of the public site, whether by loading it or by moving to it from
+another page. Merely hovering near or scrolling past a link to it is not a Page View.
+_Avoid_: Hit, impression, visit
+
+**Live Visitor**:
+A Visitor who has had a Page View in the last 5 minutes.
+_Avoid_: Online user, active user, concurrent user
+
+**Visitor Counts**:
+The three numbers shown in the site header: all Visitors since counting began, Visitors today
+(the Indian calendar day), and Live Visitors. Each Visitor counts once per number, however many
+Page Views they have.
+_Avoid_: Traffic stats, analytics, hits

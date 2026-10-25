@@ -48,6 +48,12 @@ export const env = createEnv({
     RAZORPAY_LIVE_KEY_ID: z.string().startsWith("rzp_live_").optional(),
     RAZORPAY_LIVE_KEY_SECRET: z.string().min(1).optional(),
     RAZORPAY_LIVE_WEBHOOK_SECRET: z.string().min(1).optional(),
+    // PostHog answers GET /stats/visitors. The personal API key (Settings → Personal API keys,
+    // scoped to Query: read) and project id are from PostHog; the host is its app (not ingest)
+    // URL. The endpoint answers 503 while either is unset.
+    POSTHOG_API_HOST: z.url().default("https://us.posthog.com"),
+    POSTHOG_PERSONAL_API_KEY: z.string().startsWith("phx_").optional(),
+    POSTHOG_PROJECT_ID: z.string().min(1).optional(),
   },
   runtimeEnv: process.env,
   emptyStringAsUndefined: true,

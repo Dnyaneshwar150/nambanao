@@ -90,3 +90,4 @@ export {
   type OwnerCheckInput,
   type OwnerCheckResponse,
 } from "./phone";
+export type { VisitorCountsResponse } from "./stats";

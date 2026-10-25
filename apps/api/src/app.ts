@@ -10,6 +10,7 @@ import { cityRouter } from "./routes/city.routes.js";
 import { meRouter } from "./routes/me.routes.js";
 import { ownerRouter } from "./routes/owner.routes.js";
 import { profileRouter } from "./routes/profile.routes.js";
+import { statsRouter } from "./routes/stats.routes.js";
 import { webhookRouter } from "./routes/webhook.routes.js";
 import { NotFoundError } from "./errors/not-found.error.js";
 import { ERROR_CODES } from "./errors/error.codes.js";
@@ -37,6 +38,7 @@ export function createApp(): Express {
   app.use("/businesses", businessRouter);
   app.use("/owners", ownerRouter);
   app.use("/me", meRouter);
+  app.use("/stats", statsRouter);
 
   app.use((req: Request, _res: Response, next: NextFunction) => {
     next(new NotFoundError(`Route ${req.method} ${req.originalUrl} not found`, ERROR_CODES.NOT_FOUND));

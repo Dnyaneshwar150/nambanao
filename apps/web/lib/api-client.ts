@@ -27,6 +27,7 @@ import type {
   UpdateBusinessInput,
   VerifyBidInput,
   VerifyBidResponse,
+  VisitorCountsResponse,
 } from "@repo/shared";
 
 // `status` is the HTTP status of a failed request, or 0 when the server couldn't be reached.
@@ -42,6 +43,21 @@ export async function getCatalogue(): Promise<CatalogueResponse> {
     throw new Error(`GET /catalogue failed with status ${res.status}`);
   const json = (await res.json()) as ApiSuccessResponse<CatalogueResponse>;
   return json.data;
+}
+
+// The Visitor Counts for the site header, refreshed at most once a minute. Null when the API or
+// PostHog can't give them, so the header shows no chip rather than a wrong number.
+export async function getVisitorCounts(): Promise<VisitorCountsResponse | null> {
+  try {
+    const res = await fetch(`${env.NEXT_PUBLIC_SERVER_URL}/stats/visitors`, {
+      next: { revalidate: 60 },
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as ApiSuccessResponse<VisitorCountsResponse>;
+    return json.data;
+  } catch {
+    return null;
+  }
 }
 
 // Cache tag on every Ranking fetch, expired when a Business changes or a Bid is settled so no
